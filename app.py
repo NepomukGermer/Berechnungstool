@@ -72,8 +72,7 @@ def opt_selectbox(label, options, key, aktiv, beste_opt=None, index=None, format
 TIERHALTUNG_EINSTIEG_OPTIONEN = [
     "Wasserbüffel",
     "Robustrinder",
-    "Wildgatter",
-    "Vertragsnaturschutz"
+    "Wildgatter"
 ]
 
 
@@ -154,33 +153,199 @@ def max_netto_fuer_tierhaltung_teilbaum(
     bester_netto = None
 
     for ea in einstieg_liste:
-        if ea == "Wildgatter":
-            ta_kandidaten = ["Wildgatter"]
-        elif ea == "Vertragsnaturschutz":
-            ta_kandidaten = [tier_art] if tier_art in ["Wasserbüffel", "Robustrinder"] else ["Wasserbüffel", "Robustrinder"]
-        else:
-            ta_kandidaten = [ea]
-
+        ta = "Wildgatter" if ea == "Wildgatter" else (tier_art if tier_art is not None else ea)
         hs_erlaubt = tierhaltung_haltungssysteme_fuer(ea)
         hs_liste = [haltung_system] if (haltung_system is not None and haltung_system in hs_erlaubt) else hs_erlaubt
 
-        for ta in ta_kandidaten:
-            for hs in hs_liste:
-                for pz in pz_liste:
-                    for vns in vns_liste:
-                        eff_vns = True if ea == "Vertragsnaturschutz" else vns
-                        netto = berechne_tierhaltung_kosten_und_erloes(
-                            flaechen_groesse=flaechen_groesse,
-                            bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
-                            tier_art=ta,
-                            vermarktung_art=ea,
-                            haltung_system=hs,
-                            produktionsziel=pz,
-                            kaufkosten_gesamt=kaufkosten_gesamt,
-                            mit_vertragsnaturschutz=eff_vns
-                        )["netto_gesamt"]
-                        if bester_netto is None or netto > bester_netto:
-                            bester_netto = netto
+        for hs in hs_liste:
+            for pz in pz_liste:
+                for vns in vns_liste:
+                    netto = berechne_tierhaltung_kosten_und_erloes(
+                        flaechen_groesse=flaechen_groesse,
+                        bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
+                        tier_art=ta,
+                        vermarktung_art=ea,
+                        haltung_system=hs,
+                        produktionsziel=pz,
+                        kaufkosten_gesamt=kaufkosten_gesamt,
+                        mit_vertragsnaturschutz=vns
+                    )["netto_gesamt"]
+                    if bester_netto is None or netto > bester_netto:
+                        bester_netto = netto
+    return bester_netto if bester_netto is not None else 0.0
+
+
+# ==========================================
+# BERECHNUNGSLOGIK TORFMOOS
+# ==========================================
+TORFMOOS_ETAB_FLAECHEN = [
+    "Abgetrocknetes Moor",
+    "Ehemaliges Moorgrasland",
+    "Schwimmende Matten ohne Vorbehandlung",
+    "Vorbehandelte Sphagnum-Matten"
+]
+
+TORFMOOS_ETAB_KOSTEN_HA = {
+    "Abgetrocknetes Moor": 9000.0,
+    "Ehemaliges Moorgrasland": 5000.0,
+    "Schwimmende Matten ohne Vorbehandlung": 12000.0,
+    "Vorbehandelte Sphagnum-Matten": 15000.0
+}
+
+TORFMOOS_VERWERTUNG_OPTIONEN = [
+    "Kultursubstrate herstellen",
+    "Saatgut ernten",
+    "Verbands- & Hygieneartikel",
+    "Absorptionsmittel & Wasserfilter"
+]
+
+TORFMOOS_SUBSTRAT_ZIELE = [
+    "Fossiler Weißtorf (Vergleich / Ersatz)",
+    "Spezialsubstrate für die Orchideenzucht"
+]
+
+
+def berechne_torfmoos_kosten_und_erloes(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    etablierungs_art,
+    etablierungs_detail,
+    verwertung,
+    folge_auswahl,
+    mit_sonnentau,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lagerung_art,
+    kaufkosten_gesamt
+):
+    flaeche_typ = etablierungs_detail if etablierungs_detail in TORFMOOS_ETAB_KOSTEN_HA else "Abgetrocknetes Moor"
+
+    if etablierungs_art == "Erstetablierung":
+        etab_ha = TORFMOOS_ETAB_KOSTEN_HA[flaeche_typ]
+        laufend_ha = 0.0
+    else:
+        # Fallback falls älterer Session-State vorhanden ist
+        etab_ha = 0.0
+        laufend_ha = TORFMOOS_ETAB_KOSTEN_HA[flaeche_typ]
+
+    ernte_transport_ha = 2775.0
+
+    if mit_sonnentau:
+        etab_ha += 650.0
+        laufend_ha += 650.0
+        ernte_transport_ha += 3675.0
+
+    # Erlösberechnung pro ha/a
+    if verwertung == "Kultursubstrate herstellen":
+        if folge_auswahl == "Spezialsubstrate für die Orchideenzucht":
+            erloes_ha = {
+                "Abgetrocknetes Moor": 4125.00,
+                "Ehemaliges Moorgrasland": 3300.00,
+                "Schwimmende Matten ohne Vorbehandlung": 5775.00,
+                "Vorbehandelte Sphagnum-Matten": 4455.00
+            }[flaeche_typ]
+        else:
+            erloes_ha = {
+                "Abgetrocknetes Moor": 925.00,
+                "Ehemaliges Moorgrasland": 809.38,
+                "Schwimmende Matten ohne Vorbehandlung": 1156.25,
+                "Vorbehandelte Sphagnum-Matten": 925.00
+            }[flaeche_typ]
+    elif verwertung == "Saatgut ernten":
+        erloes_ha = {
+            "Abgetrocknetes Moor": 30000.00,
+            "Ehemaliges Moorgrasland": 26250.00,
+            "Schwimmende Matten ohne Vorbehandlung": 37500.00,
+            "Vorbehandelte Sphagnum-Matten": 30000.00
+        }[flaeche_typ]
+    elif verwertung == "Verbands- & Hygieneartikel":
+        erloes_ha = {
+            "Ehemaliges Moorgrasland": 9500.00,
+            "Abgetrocknetes Moor": 9000.00,
+            "Schwimmende Matten ohne Vorbehandlung": 10000.00,
+            "Vorbehandelte Sphagnum-Matten": 10800.00
+        }[flaeche_typ]
+    elif verwertung == "Absorptionsmittel & Wasserfilter":
+        erloes_ha = {
+            "Ehemaliges Moorgrasland": 4750.00,
+            "Abgetrocknetes Moor": 4500.00,
+            "Schwimmende Matten ohne Vorbehandlung": 5000.00,
+            "Vorbehandelte Sphagnum-Matten": 5400.00
+        }[flaeche_typ]
+    else:
+        erloes_ha = 1400.0
+
+    if mit_sonnentau:
+        erloes_ha += 15750.0
+
+    # Optionale Zusatzkosten für Transport-Entfernung & Lagerung
+    zusatz_transport_ha = (transport_km * 2.0) if (transport_bekannt == "Ja" and transport_km is not None) else 0.0
+    lager_ha = 0.0
+    if lagerung_geplant == "Ja":
+        lager_ha = {
+            "In einer Halle": 120.0,
+            "In einem Altgebäude": 65.0,
+            "Auf einer freien Fläche mit Abdeckung": 35.0
+        }.get(lagerung_art, 0.0)
+
+    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
+    kosten_pro_ha = etab_ha + laufend_ha + ernte_transport_ha + zusatz_transport_ha + lager_ha + kauf_annuitaet_pro_ha
+    netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_pro_ha) * flaechen_groesse
+
+    return {
+        "etablierung": etab_ha,
+        "laufend": laufend_ha,
+        "ernte_transport": ernte_transport_ha + zusatz_transport_ha,
+        "lager": lager_ha,
+        "erloes_ha": erloes_ha,
+        "netto_gesamt": netto_gesamt
+    }
+
+
+def max_netto_fuer_torfmoos_teilbaum(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    kaufkosten_gesamt,
+    etab_detail=None,
+    verwertung=None,
+    folge=None,
+    mit_sonnentau=None,
+    transport_bekannt=None,
+    transport_km=None,
+    lagerung_geplant=None,
+    lagerung_art=None
+):
+    detail_liste = [etab_detail] if etab_detail is not None else TORFMOOS_ETAB_FLAECHEN
+    verw_liste = [verwertung] if verwertung is not None else TORFMOOS_VERWERTUNG_OPTIONEN
+    sonnentau_liste = [mit_sonnentau] if mit_sonnentau is not None else [False, True]
+    bester_netto = None
+
+    for d in detail_liste:
+        for v in verw_liste:
+            folge_liste = (
+                [folge]
+                if folge is not None
+                else (TORFMOOS_SUBSTRAT_ZIELE if v == "Kultursubstrate herstellen" else [None])
+            )
+            for f in folge_liste:
+                for stau in sonnentau_liste:
+                    netto = berechne_torfmoos_kosten_und_erloes(
+                        flaechen_groesse=flaechen_groesse,
+                        bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
+                        etablierungs_art="Erstetablierung",
+                        etablierungs_detail=d,
+                        verwertung=v,
+                        folge_auswahl=f,
+                        mit_sonnentau=stau,
+                        transport_bekannt=transport_bekannt if transport_bekannt is not None else "Nein",
+                        transport_km=transport_km if transport_km is not None else 10.0,
+                        lagerung_geplant=lagerung_geplant if lagerung_geplant is not None else "Nein",
+                        lagerung_art=lagerung_art,
+                        kaufkosten_gesamt=kaufkosten_gesamt
+                    )["netto_gesamt"]
+                    if bester_netto is None or netto > bester_netto:
+                        bester_netto = netto
     return bester_netto if bester_netto is not None else 0.0
 
 
@@ -1579,7 +1744,7 @@ def max_netto_fuer_rohrkolben_teilbaum(
 
 
 # ==========================================
-# HELFER FÜR TIERHALTUNGS-ABFRAGE (EBENE 1 & 2)
+# HELFER FÜR TIERHALTUNGS-ABFRAGE
 # ==========================================
 def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, aktiv=True):
     beste_einstieg, _ = beste_option_ermitteln(
@@ -1589,61 +1754,24 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, aktiv=True):
         )
     )
     einstieg_val = opt_selectbox(
-        "Tierart bzw. Nutzungsform wählen:",
+        "Tierart bzw. Haltungsform wählen:",
         TIERHALTUNG_EINSTIEG_OPTIONEN,
         key=f"{prefix}_einstieg_art",
         aktiv=aktiv,
         beste_opt=beste_einstieg
     )
 
-    if einstieg_val == "Vertragsnaturschutz":
-        # Nächste Ebene unter Vertragsnaturschutz: mit welchen Tieren soll es gemacht werden?
-        vns_tier_opts = ["Wasserbüffel", "Robustrinder"]
-        beste_vns_tier, _ = beste_option_ermitteln(
-            vns_tier_opts,
-            lambda opt: max_netto_fuer_tierhaltung_teilbaum(
-                flaeche, ertrag, kaufkosten,
-                einstieg_art="Vertragsnaturschutz", tier_art=opt, mit_vertragsnaturschutz=True
-            )
-        )
-        tier_val = st.radio(
-            "Mit welchen Tieren möchten Sie den Vertragsnaturschutz umsetzen?",
-            vns_tier_opts,
-            format_func=lambda opt: format_radio_option(opt, beste_vns_tier, aktiv),
-            key=f"{prefix}_vns_tierart"
-        )
-        mit_vns_val = True
-    elif einstieg_val == "Wildgatter":
+    if einstieg_val == "Wildgatter":
         tier_val = "Wildgatter"
-        mit_vns_val = st.radio(
-            "Zusätzlich Vertragsnaturschutz einbeziehen?",
-            ["Ja", "Nein"],
-            key=f"{prefix}_wildgatter_vns"
-        ) == "Ja"
     else:
         tier_val = einstieg_val
-        beste_vns_wahl, _ = beste_option_ermitteln(
-            ["Ja", "Nein"],
-            lambda opt: max_netto_fuer_tierhaltung_teilbaum(
-                flaeche, ertrag, kaufkosten,
-                einstieg_art=einstieg_val, tier_art=tier_val, mit_vertragsnaturschutz=(opt == "Ja")
-            )
-        )
-        vns_wahl_str = st.radio(
-            "Vertragsnaturschutz mit einbeziehen?",
-            ["Ja", "Nein"],
-            format_func=lambda opt: format_radio_option(opt, beste_vns_wahl, aktiv),
-            key=f"{prefix}_mit_vns"
-        )
-        mit_vns_val = (vns_wahl_str == "Ja")
 
     hs_opts = tierhaltung_haltungssysteme_fuer(einstieg_val)
     beste_hs, _ = beste_option_ermitteln(
         hs_opts,
         lambda opt: max_netto_fuer_tierhaltung_teilbaum(
             flaeche, ertrag, kaufkosten,
-            einstieg_art=einstieg_val, tier_art=tier_val,
-            haltung_system=opt, mit_vertragsnaturschutz=mit_vns_val
+            einstieg_art=einstieg_val, tier_art=tier_val, haltung_system=opt
         )
     )
     hs_val = opt_selectbox(
@@ -1660,7 +1788,7 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, aktiv=True):
         lambda opt: max_netto_fuer_tierhaltung_teilbaum(
             flaeche, ertrag, kaufkosten,
             einstieg_art=einstieg_val, tier_art=tier_val,
-            haltung_system=hs_val, produktionsziel=opt, mit_vertragsnaturschutz=mit_vns_val
+            haltung_system=hs_val, produktionsziel=opt
         )
     )
     pz_val = st.radio(
@@ -1670,8 +1798,26 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, aktiv=True):
         key=f"{prefix}_produktionsziel"
     )
 
+    # Nach der Tier-/System-/Zielauswahl: soll Vertragsnaturschutz einbezogen werden?
+    beste_vns_wahl, _ = beste_option_ermitteln(
+        ["Ja", "Nein"],
+        lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+            flaeche, ertrag, kaufkosten,
+            einstieg_art=einstieg_val, tier_art=tier_val,
+            haltung_system=hs_val, produktionsziel=pz_val,
+            mit_vertragsnaturschutz=(opt == "Ja")
+        )
+    )
+    vns_wahl_str = st.radio(
+        "Soll Vertragsnaturschutz einbezogen werden?",
+        ["Ja", "Nein"],
+        format_func=lambda opt: format_radio_option(opt, beste_vns_wahl, aktiv),
+        key=f"{prefix}_mit_vns"
+    )
+    mit_vns_val = (vns_wahl_str == "Ja")
+
     vns_label = " + Vertragsnaturschutz" if mit_vns_val else ""
-    folge_label = f"{tier_val}{vns_label} – {hs_val} – {pz_val}"
+    folge_label = f"{tier_val} – {hs_val} – {pz_val}{vns_label}"
 
     return {
         "einstieg_art": einstieg_val,
@@ -1719,6 +1865,7 @@ with tab1:
     tier_haltungssystem = st.session_state.get("moor_tier_haltung_val", "Teilweidesystem")
     tier_produktionsziel = st.session_state.get("moor_tier_produktionsziel_val", "Fleisch")
     tier_mit_vns = st.session_state.get("moor_tier_mit_vns_val", True)
+    torfmoos_mit_sonnentau = st.session_state.get("moor_torfmoos_sonnentau_val", False)
     erntetechnik = st.session_state.get("moor_erntetechnik_val", None)
 
     transport_bekannt = st.session_state.get("moor_transport_bekannt_val", "Nein")
@@ -1897,66 +2044,97 @@ with tab1:
         ist_schilf_step1 = (bew_tmp == "Schilf")
         ist_rgg_step1 = (bew_tmp == "Rohrglanzgras")
         ist_erle_step1 = (bew_tmp == "Schwarzerle")
-        aktiv_step1 = ist_schilf_step1 or ist_rgg_step1 or ist_erle_step1
+        ist_torfmoos_step1 = (bew_tmp == "Torfmoos")
+        aktiv_step1 = ist_schilf_step1 or ist_rgg_step1 or ist_erle_step1 or ist_torfmoos_step1
 
         etab_tmp = None
         etab_detail_tmp = None
         if bew_tmp not in ["Tierhaltung", "Photo-Voltaik"]:
-            etab_optionen = ["Natürliche Sukzession", "Erstetablierung"]
-            beste_etab, _ = (None, None)
-            if ist_schilf_step1:
-                beste_etab, _ = beste_option_ermitteln(
+            if ist_torfmoos_step1:
+                # Spontane Sukzession bei Torfmoos entfernt
+                etab_optionen = ["Erstetablierung"]
+                etab_tmp = st.radio(
+                    "Etablierungsart bei Torfmoos:",
                     etab_optionen,
-                    lambda opt: max_netto_fuer_schilf_teilbaum(
-                        flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, etab_art=opt
+                    index=0,
+                    format_func=lambda opt: format_radio_option(opt, "Erstetablierung", True),
+                    key="input_etablierung_torfmoos"
+                )
+                beste_tm_flaeche, _ = beste_option_ermitteln(
+                    TORFMOOS_ETAB_FLAECHEN,
+                    lambda opt: max_netto_fuer_torfmoos_teilbaum(
+                        flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, etab_detail=opt
                     )
                 )
-            elif ist_rgg_step1:
-                beste_etab, _ = beste_option_ermitteln(
-                    etab_optionen,
-                    lambda opt: max_netto_fuer_rohrglanzgras_teilbaum(
-                        flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, etab_art=opt
-                    )
+                default_tm_idx = (
+                    TORFMOOS_ETAB_FLAECHEN.index(etablierungs_detail)
+                    if etablierungs_detail in TORFMOOS_ETAB_FLAECHEN
+                    else 0
                 )
-            elif ist_erle_step1:
-                beste_etab, _ = beste_option_ermitteln(
-                    etab_optionen,
-                    lambda opt: max_netto_fuer_schwarzerle_teilbaum(
-                        flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, etab_art=opt
-                    )
+                etab_detail_tmp = opt_selectbox(
+                    "Wo säen bzw. pflanzen Sie das Torfmoos an/ein?",
+                    TORFMOOS_ETAB_FLAECHEN,
+                    key="input_torfmoos_etab_flaeche",
+                    aktiv=True,
+                    beste_opt=beste_tm_flaeche,
+                    index=default_tm_idx
                 )
-
-            etab_tmp = st.radio(
-                "Möchten Sie natürliche Sukzession oder eine Erstetablierung durchführen?",
-                etab_optionen,
-                index=0 if etablierungs_art != "Erstetablierung" else 1,
-                format_func=lambda opt: format_radio_option(opt, beste_etab, aktiv_step1),
-                key="input_etablierung"
-            )
-
-            if etab_tmp == "Erstetablierung" and not ist_rgg_step1 and not ist_erle_step1:
-                detail_optionen = ["Aussaat", "Anpflanzung mit Jungpflanzen"]
-                beste_detail, _ = (None, None)
+            else:
+                etab_optionen = ["Natürliche Sukzession", "Erstetablierung"]
+                beste_etab, _ = (None, None)
                 if ist_schilf_step1:
-                    beste_detail, _ = beste_option_ermitteln(
-                        detail_optionen,
+                    beste_etab, _ = beste_option_ermitteln(
+                        etab_optionen,
                         lambda opt: max_netto_fuer_schilf_teilbaum(
-                            flaechen_groesse, ertrag_tmp, kaufkosten_gesamt,
-                            etab_art="Erstetablierung", etab_detail=opt
+                            flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, etab_art=opt
+                        )
+                    )
+                elif ist_rgg_step1:
+                    beste_etab, _ = beste_option_ermitteln(
+                        etab_optionen,
+                        lambda opt: max_netto_fuer_rohrglanzgras_teilbaum(
+                            flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, etab_art=opt
+                        )
+                    )
+                elif ist_erle_step1:
+                    beste_etab, _ = beste_option_ermitteln(
+                        etab_optionen,
+                        lambda opt: max_netto_fuer_schwarzerle_teilbaum(
+                            flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, etab_art=opt
                         )
                     )
 
-                etab_detail_tmp = st.radio(
-                    "Wie erfolgt die Erstetablierung?",
-                    detail_optionen,
-                    index=0 if etablierungs_detail != "Anpflanzung mit Jungpflanzen" else 1,
-                    format_func=lambda opt: format_radio_option(opt, beste_detail, ist_schilf_step1),
-                    key="input_etablierung_detail"
+                etab_tmp = st.radio(
+                    "Möchten Sie natürliche Sukzession oder eine Erstetablierung durchführen?",
+                    etab_optionen,
+                    index=0 if etablierungs_art != "Erstetablierung" else 1,
+                    format_func=lambda opt: format_radio_option(opt, beste_etab, aktiv_step1),
+                    key="input_etablierung"
                 )
-            elif etab_tmp == "Erstetablierung" and ist_rgg_step1:
-                etab_detail_tmp = "Aussaat"
-            elif etab_tmp == "Erstetablierung" and ist_erle_step1:
-                etab_detail_tmp = "Anpflanzung mit Jungpflanzen"
+
+                if etab_tmp == "Erstetablierung" and not ist_rgg_step1 and not ist_erle_step1:
+                    detail_optionen = ["Aussaat", "Anpflanzung mit Jungpflanzen"]
+                    beste_detail, _ = (None, None)
+                    if ist_schilf_step1:
+                        beste_detail, _ = beste_option_ermitteln(
+                            detail_optionen,
+                            lambda opt: max_netto_fuer_schilf_teilbaum(
+                                flaechen_groesse, ertrag_tmp, kaufkosten_gesamt,
+                                etab_art="Erstetablierung", etab_detail=opt
+                            )
+                        )
+
+                    etab_detail_tmp = st.radio(
+                        "Wie erfolgt die Erstetablierung?",
+                        detail_optionen,
+                        index=0 if etablierungs_detail != "Anpflanzung mit Jungpflanzen" else 1,
+                        format_func=lambda opt: format_radio_option(opt, beste_detail, ist_schilf_step1),
+                        key="input_etablierung_detail"
+                    )
+                elif etab_tmp == "Erstetablierung" and ist_rgg_step1:
+                    etab_detail_tmp = "Aussaat"
+                elif etab_tmp == "Erstetablierung" and ist_erle_step1:
+                    etab_detail_tmp = "Anpflanzung mit Jungpflanzen"
 
         st.markdown("---")
         if st.button("Weiter →", type="primary", key="btn_weiter_1"):
@@ -1981,8 +2159,9 @@ with tab1:
         ist_rohrkolben = (bewirtschaftung == "Rohrkolben")
         ist_rgg = (bewirtschaftung == "Rohrglanzgras")
         ist_erle = (bewirtschaftung == "Schwarzerle")
+        ist_torfmoos = (bewirtschaftung == "Torfmoos")
         ist_tier_direkt = (bewirtschaftung == "Tierhaltung")
-        hat_opt_highlight = ist_schilf or ist_rohrkolben or ist_rgg or ist_erle or ist_tier_direkt
+        hat_opt_highlight = ist_schilf or ist_rohrkolben or ist_rgg or ist_erle or ist_torfmoos or ist_tier_direkt
 
         mahd_tmp = mahd_zeitpunkt
         ernteform_tmp = None
@@ -1996,6 +2175,7 @@ with tab1:
         tier_haltung_tmp = tier_haltungssystem
         tier_produktionsziel_tmp = tier_produktionsziel
         tier_mit_vns_tmp = tier_mit_vns
+        torfmoos_sonnentau_tmp = torfmoos_mit_sonnentau
         erntetechnik_tmp = None
         transport_bekannt_tmp = "Nein"
         transport_km_tmp = 10.0
@@ -2869,17 +3049,37 @@ with tab1:
 
         # C) Torfmoos
         elif bewirtschaftung == "Torfmoos":
-            verwertung_tmp = st.selectbox(
-                "Was möchten Sie mit Torfmoos tun?",
-                [
-                    "Kultursubstrate herstellen",
-                    "Saatgut ernten",
-                    "Verbands- & Hygieneartikel",
-                    "Dämm- & Verpackungsmaterial",
-                    "Absorptionsmittel & Wasserfilter"
-                ],
-                key="sel_verwertung_torfmoos"
+            beste_tm_verw, _ = beste_option_ermitteln(
+                TORFMOOS_VERWERTUNG_OPTIONEN,
+                lambda opt: max_netto_fuer_torfmoos_teilbaum(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
+                    etab_detail=etablierungs_detail, verwertung=opt
+                )
             )
+            verwertung_tmp = opt_selectbox(
+                "Was möchten Sie mit Torfmoos tun?",
+                TORFMOOS_VERWERTUNG_OPTIONEN,
+                key="sel_verwertung_torfmoos",
+                aktiv=True,
+                beste_opt=beste_tm_verw
+            )
+
+            beste_stau_opt, _ = beste_option_ermitteln(
+                ["Nein", "Ja"],
+                lambda opt: max_netto_fuer_torfmoos_teilbaum(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
+                    etab_detail=etablierungs_detail, verwertung=verwertung_tmp,
+                    mit_sonnentau=(opt == "Ja")
+                )
+            )
+            sonnentau_wahl = st.radio(
+                "Option Sonnentau einbeziehen?",
+                ["Nein", "Ja"],
+                index=1 if torfmoos_mit_sonnentau else 0,
+                format_func=lambda opt: format_radio_option(opt, beste_stau_opt, True),
+                key="torfmoos_sonnentau_radio"
+            )
+            torfmoos_sonnentau_tmp = (sonnentau_wahl == "Ja")
 
         # D) Nasswiese
         elif bewirtschaftung == "Nasswiese":
@@ -3140,13 +3340,20 @@ with tab1:
                 )
 
             if bewirtschaftung == "Torfmoos" and verwertung_tmp == "Kultursubstrate herstellen":
-                folge_tmp = st.selectbox(
+                beste_tm_substrat, _ = beste_option_ermitteln(
+                    TORFMOOS_SUBSTRAT_ZIELE,
+                    lambda opt: max_netto_fuer_torfmoos_teilbaum(
+                        flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
+                        etab_detail=etablierungs_detail, verwertung=verwertung_tmp,
+                        folge=opt, mit_sonnentau=torfmoos_sonnentau_tmp
+                    )
+                )
+                folge_tmp = opt_selectbox(
                     "Welches Substrat-Ziel verfolgen Sie bei Torfmoos?",
-                    [
-                        "Fossiler Weißtorf (Vergleich / Ersatz)",
-                        "Spezialsubstrate für die Orchideenzucht"
-                    ],
-                    key="folge_torfmoos_substrat"
+                    TORFMOOS_SUBSTRAT_ZIELE,
+                    key="folge_torfmoos_substrat",
+                    aktiv=True,
+                    beste_opt=beste_tm_substrat
                 )
 
         ist_schilf_ethanol = (
@@ -3163,7 +3370,7 @@ with tab1:
 
         ohne_maschinenfrage = (
             (bewirtschaftung == "Schilf" and ernteform_tmp in ["Häckselgut", "Rundballen", "Quaderballen", "Loses Langgut"])
-            or bewirtschaftung in ["Rohrkolben", "Rohrglanzgras", "Schwarzerle"]
+            or bewirtschaftung in ["Rohrkolben", "Rohrglanzgras", "Schwarzerle", "Torfmoos"]
         )
 
         ist_tierhaltung = (
@@ -3195,6 +3402,7 @@ with tab1:
             and (
                 ist_rohrkolben
                 or ist_rgg
+                or ist_torfmoos
                 or ernteform_tmp in [
                     "Häckselgut",
                     "Rundballen",
@@ -3220,7 +3428,7 @@ with tab1:
         hat_lager_option = (
             bewirtschaftung not in ["Photo-Voltaik", "Tierhaltung", "Schwarzerle"]
             and not ist_tierhaltung
-            and (ist_rohrkolben or ist_rgg or ernteform_tmp not in ["Bunde", "Loses Langgut"])
+            and (ist_rohrkolben or ist_rgg or ist_torfmoos or ernteform_tmp not in ["Bunde", "Loses Langgut"])
         )
 
         if hat_transport_gut or hat_lager_option:
@@ -3265,6 +3473,17 @@ with tab1:
                         flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
                         etab_art=etablierungs_art, mahd=mahd_tmp, ernteform=ernteform_tmp,
                         verwertung=verwertung_tmp, folge=folge_tmp, ballen_winter=ballen_winter_tmp,
+                        transport_bekannt=opt, transport_km=2.5,
+                        lagerung_geplant=lagerung_geplant, lagerung_art=lagerung_art
+                    )
+                )
+            elif ist_torfmoos:
+                beste_tb, _ = beste_option_ermitteln(
+                    tb_optionen,
+                    lambda opt: max_netto_fuer_torfmoos_teilbaum(
+                        flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
+                        etab_detail=etablierungs_detail, verwertung=verwertung_tmp,
+                        folge=folge_tmp, mit_sonnentau=torfmoos_sonnentau_tmp,
                         transport_bekannt=opt, transport_km=2.5,
                         lagerung_geplant=lagerung_geplant, lagerung_art=lagerung_art
                     )
@@ -3315,860 +3534,5 @@ with tab1:
                             lagerung_geplant=lagerung_geplant, lagerung_art=lagerung_art
                         )
                     )
-
-                km_idx = (
-                    distanz_optionen.index(beste_km)
-                    if (hat_opt_highlight and beste_km in distanz_optionen)
-                    else (distanz_optionen.index(transport_km) if transport_km in distanz_optionen else 2)
-                )
-                transport_km_tmp = opt_selectbox(
-                    "Transportentfernung vom Hof zur Verwertungsstelle (km):",
-                    distanz_optionen,
-                    key="moor_transport_km",
-                    aktiv=hat_opt_highlight,
-                    beste_opt=beste_km,
-                    index=km_idx,
-                    format_func=lambda x: f"{x:g} km",
-                    beste_label=f"{beste_km:g} km" if beste_km is not None else None
-                )
-
-        if hat_lager_option:
-            lg_optionen = ["Ja", "Nein"]
-            beste_lg, _ = (None, None)
-            if ist_schilf:
-                beste_lg, _ = beste_option_ermitteln(
-                    lg_optionen,
-                    lambda opt: max_netto_fuer_schilf_teilbaum(
-                        flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
-                        etab_art=etablierungs_art, etab_detail=etablierungs_detail,
-                        mahd=mahd_tmp, ernteform=ernteform_tmp,
-                        verwertung=verwertung_tmp, folge=folge_tmp, ballen_winter=ballen_winter_tmp,
-                        transport_bekannt=transport_bekannt_tmp, transport_km=transport_km_tmp,
-                        lagerung_geplant=opt, lagerung_art="Auf einer freien Fläche mit Abdeckung"
-                    )
-                )
-            elif ist_rohrkolben:
-                beste_lg, _ = beste_option_ermitteln(
-                    lg_optionen,
-                    lambda opt: max_netto_fuer_rohrkolben_teilbaum(
-                        flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
-                        mahd=mahd_tmp, ernteform=ernteform_tmp,
-                        verwertung=verwertung_tmp, folge=folge_tmp, ballen_winter=ballen_winter_tmp,
-                        transport_bekannt=transport_bekannt_tmp, transport_km=transport_km_tmp,
-                        lagerung_geplant=opt, lagerung_art="Auf einer freien Fläche mit Abdeckung"
-                    )
-                )
-            elif ist_rgg:
-                beste_lg, _ = beste_option_ermitteln(
-                    lg_optionen,
-                    lambda opt: max_netto_fuer_rohrglanzgras_teilbaum(
-                        flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
-                        etab_art=etablierungs_art, mahd=mahd_tmp, ernteform=ernteform_tmp,
-                        verwertung=verwertung_tmp, folge=folge_tmp, ballen_winter=ballen_winter_tmp,
-                        transport_bekannt=transport_bekannt_tmp, transport_km=transport_km_tmp,
-                        lagerung_geplant=opt, lagerung_art="Auf einer freien Fläche mit Abdeckung"
-                    )
-                )
-
-            lagerung_geplant_tmp = st.radio(
-                "Möchten Sie die Produkte lagern?",
-                lg_optionen,
-                index=0 if lagerung_geplant == "Ja" else 1,
-                format_func=lambda opt: format_radio_option(opt, beste_lg, hat_opt_highlight),
-                key="moor_lagerung_geplant"
-            )
-
-            if lagerung_geplant_tmp == "Ja":
-                ist_pellet_oder_brikett = (
-                    ernteform_tmp in [
-                        "Pelletierte Form (mobile Pelletierungsmaschine)",
-                        "Brikettierte Form (mobile Brikettierungsmaschine)"
-                    ]
-                    or folge_tmp in [
-                        "Pellets",
-                        "Briketts",
-                        "Pellets und Briketts",
-                        "Stationäre Pelletieranlage",
-                        "Brennstoff-Pellets / Briketts"
-                    ]
-                    or ballen_winter_tmp in ["Pellets", "Briketts"]
-                )
-
-                if ist_pellet_oder_brikett:
-                    lager_optionen = ["In einer Halle"]
-                elif ernteform_tmp == "Häckselgut":
-                    lager_optionen = ["In einer Halle", "Auf einer freien Fläche mit Abdeckung"]
-                else:
-                    lager_optionen = [
-                        "In einer Halle",
-                        "In einem Altgebäude",
-                        "Auf einer freien Fläche mit Abdeckung"
-                    ]
-
-                beste_la, _ = (None, None)
-                if ist_schilf:
-                    beste_la, _ = beste_option_ermitteln(
-                        lager_optionen,
-                        lambda opt: max_netto_fuer_schilf_teilbaum(
-                            flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
-                            etab_art=etablierungs_art, etab_detail=etablierungs_detail,
-                            mahd=mahd_tmp, ernteform=ernteform_tmp,
-                            verwertung=verwertung_tmp, folge=folge_tmp, ballen_winter=ballen_winter_tmp,
-                            transport_bekannt=transport_bekannt_tmp, transport_km=transport_km_tmp,
-                            lagerung_geplant="Ja", lagerung_art=opt
-                        )
-                    )
-                elif ist_rohrkolben:
-                    beste_la, _ = beste_option_ermitteln(
-                        lager_optionen,
-                        lambda opt: max_netto_fuer_rohrkolben_teilbaum(
-                            flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
-                            mahd=mahd_tmp, ernteform=ernteform_tmp,
-                            verwertung=verwertung_tmp, folge=folge_tmp, ballen_winter=ballen_winter_tmp,
-                            transport_bekannt=transport_bekannt_tmp, transport_km=transport_km_tmp,
-                            lagerung_geplant="Ja", lagerung_art=opt
-                        )
-                    )
-                elif ist_rgg:
-                    beste_la, _ = beste_option_ermitteln(
-                        lager_optionen,
-                        lambda opt: max_netto_fuer_rohrglanzgras_teilbaum(
-                            flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
-                            etab_art=etablierungs_art, mahd=mahd_tmp, ernteform=ernteform_tmp,
-                            verwertung=verwertung_tmp, folge=folge_tmp, ballen_winter=ballen_winter_tmp,
-                            transport_bekannt=transport_bekannt_tmp, transport_km=transport_km_tmp,
-                            lagerung_geplant="Ja", lagerung_art=opt
-                        )
-                    )
-
-                la_idx = (
-                    lager_optionen.index(beste_la)
-                    if (hat_opt_highlight and beste_la in lager_optionen)
-                    else (lager_optionen.index(lagerung_art) if lagerung_art in lager_optionen else 0)
-                )
-                lagerung_art_tmp = opt_selectbox(
-                    "Wie sollen die Produkte gelagert werden?",
-                    lager_optionen,
-                    key="moor_lagerung_art",
-                    aktiv=hat_opt_highlight,
-                    beste_opt=beste_la,
-                    index=la_idx
-                )
-
-        st.session_state.moor_mahd_zeitpunkt_val = mahd_tmp
-        st.session_state.moor_ernteform_val = ernteform_tmp
-        st.session_state.moor_schwarzerle_umtrieb_val = umtrieb_tmp
-        st.session_state.moor_verwertung_val = verwertung_tmp
-        st.session_state.moor_folge_val = folge_tmp
-        st.session_state.moor_unter_folge_val = unter_folge_tmp
-        st.session_state.moor_ballen_winter_val = ballen_winter_tmp
-        st.session_state.moor_tier_art_val = tier_art_tmp
-        st.session_state.moor_tier_vermarktung_art_val = tier_vermarktung_art_tmp
-        st.session_state.moor_tier_haltung_val = tier_haltung_tmp
-        st.session_state.moor_tier_produktionsziel_val = tier_produktionsziel_tmp
-        st.session_state.moor_tier_mit_vns_val = tier_mit_vns_tmp
-        st.session_state.moor_erntetechnik_val = erntetechnik_tmp
-        st.session_state.moor_transport_bekannt_val = transport_bekannt_tmp
-        st.session_state.moor_transport_km_val = transport_km_tmp
-        st.session_state.moor_lagerung_geplant_val = lagerung_geplant_tmp
-        st.session_state.moor_lagerung_art_val = lagerung_art_tmp
-
-        mahd_zeitpunkt = mahd_tmp
-        ernteform_biomasse = ernteform_tmp
-        schwarzerle_umtrieb = umtrieb_tmp
-        verwertung = verwertung_tmp
-        folge_auswahl = folge_tmp
-        unter_folge_auswahl = unter_folge_tmp
-        ballen_winter_option = ballen_winter_tmp
-        tier_art = tier_art_tmp
-        tier_vermarktung_art = tier_vermarktung_art_tmp
-        tier_haltungssystem = tier_haltung_tmp
-        tier_produktionsziel = tier_produktionsziel_tmp
-        tier_mit_vns = tier_mit_vns_tmp
-        erntetechnik = erntetechnik_tmp
-        transport_bekannt = transport_bekannt_tmp
-        transport_km = transport_km_tmp
-        lagerung_geplant = lagerung_geplant_tmp
-        lagerung_art = lagerung_art_tmp
-
-    # ==========================================
-    # BERECHNUNGSLOGIK MOOR (IMMER AKTUELL)
-    # ==========================================
-    moor_basis_co2 = {
-        "Hochmoor": 28.0,
-        "Niedermoor": 24.0,
-        "Weiß ich nicht": 22.0
-    }[moor_typ]
-    vorher_aufschlag = 1.15 if vorher_nutzung == "Ackerland" else 1.0
-    co2_minderung_moor = flaechen_groesse * moor_basis_co2 * vorher_aufschlag
-
-    kauf_annuitaet_jahr = kaufkosten_gesamt / 10.0
-
-    if bewirtschaftung == "Tierhaltung" or (bewirtschaftung == "Nasswiese" and verwertung == "Tierhaltung"):
-        tier_daten = berechne_tierhaltung_kosten_und_erloes(
-            flaechen_groesse=flaechen_groesse,
-            bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
-            tier_art=tier_art,
-            vermarktung_art=tier_vermarktung_art,
-            haltung_system=tier_haltungssystem,
-            produktionsziel=tier_produktionsziel,
-            kaufkosten_gesamt=kaufkosten_gesamt,
-            mit_vertragsnaturschutz=tier_mit_vns
-        )
-        kosten_bauer_jahr = (
-            flaechen_groesse * (tier_daten["bereitstellung"] + tier_daten["tier_kosten"])
-            + kauf_annuitaet_jahr
-        )
-        kosten_volk_jahr = (
-            flaechen_groesse * (850.0 + tier_daten["bereitstellung"] + tier_daten["tier_kosten"])
-            + kauf_annuitaet_jahr
-        )
-        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + tier_daten["erloes_ha"])
-        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
-
-    elif bewirtschaftung == "Schwarzerle":
-        erle_daten = berechne_schwarzerle_kosten_und_erloes(
-            flaechen_groesse=flaechen_groesse,
-            bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
-            etablierungs_art=etablierungs_art,
-            umtrieb_art=schwarzerle_umtrieb or "Langumtrieb",
-            verwertung=verwertung or "Mit Stammholz",
-            kaufkosten_gesamt=kaufkosten_gesamt
-        )
-        kosten_bauer_jahr = (
-            flaechen_groesse * (
-                erle_daten["etablierung"]
-                + erle_daten["eingriff"]
-                + erle_daten["ernte"]
-                + erle_daten["laufend"]
-            )
-            + kauf_annuitaet_jahr
-        )
-        kosten_volk_jahr = (
-            flaechen_groesse * 850.0
-            + flaechen_groesse * (
-                erle_daten["etablierung"]
-                + erle_daten["eingriff"]
-                + erle_daten["laufend"]
-            )
-            + kauf_annuitaet_jahr
-        )
-        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + erle_daten["erloes_ha"])
-        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
-
-    elif bewirtschaftung == "Rohrglanzgras":
-        rgg_daten = berechne_rohrglanzgras_kosten_und_erloes(
-            flaechen_groesse=flaechen_groesse,
-            bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
-            etablierungs_art=etablierungs_art,
-            mahd_zeitpunkt=mahd_zeitpunkt,
-            ernteform_biomasse=ernteform_biomasse,
-            verwertung=verwertung,
-            folge_auswahl=folge_auswahl,
-            ballen_winter_option=ballen_winter_option,
-            transport_bekannt=transport_bekannt,
-            transport_km=transport_km,
-            lagerung_geplant=lagerung_geplant,
-            lagerung_art=lagerung_art,
-            kaufkosten_gesamt=kaufkosten_gesamt
-        )
-        kosten_bauer_jahr = (
-            flaechen_groesse * (
-                rgg_daten["etablierung"]
-                + rgg_daten["laufend"]
-                + rgg_daten["ernte"]
-                + rgg_daten["endprodukt"]
-                + rgg_daten["transport"]
-                + rgg_daten["lager"]
-            )
-            + kauf_annuitaet_jahr
-        )
-        kosten_volk_jahr = (
-            flaechen_groesse * 850.0
-            + flaechen_groesse * (
-                rgg_daten["etablierung"]
-                + rgg_daten["laufend"]
-                + rgg_daten["endprodukt"]
-            )
-            + kauf_annuitaet_jahr
-        )
-        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + rgg_daten["erloes_ha"])
-        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
-
-    elif bewirtschaftung == "Rohrkolben":
-        rk_daten = berechne_rohrkolben_kosten_und_erloes(
-            flaechen_groesse=flaechen_groesse,
-            bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
-            mahd_zeitpunkt=mahd_zeitpunkt,
-            ernteform_biomasse=ernteform_biomasse,
-            verwertung=verwertung,
-            folge_auswahl=folge_auswahl,
-            ballen_winter_option=ballen_winter_option,
-            transport_bekannt=transport_bekannt,
-            transport_km=transport_km,
-            lagerung_geplant=lagerung_geplant,
-            lagerung_art=lagerung_art,
-            kaufkosten_gesamt=kaufkosten_gesamt
-        )
-        kosten_bauer_jahr = (
-            flaechen_groesse * (
-                rk_daten["etablierung"]
-                + rk_daten["laufend"]
-                + rk_daten["ernte"]
-                + rk_daten["endprodukt"]
-                + rk_daten["transport"]
-                + rk_daten["lager"]
-            )
-            + kauf_annuitaet_jahr
-        )
-        kosten_volk_jahr = (
-            flaechen_groesse * 850.0
-            + flaechen_groesse * (
-                rk_daten["etablierung"]
-                + rk_daten["laufend"]
-                + rk_daten["endprodukt"]
-            )
-            + kauf_annuitaet_jahr
-        )
-        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + rk_daten["erloes_ha"])
-        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
-
-    else:
-        if bewirtschaftung == "Schilf" and ernteform_biomasse == "Loses Langgut":
-            if etablierungs_art == "Erstetablierung":
-                etablierung_kosten_pro_ha_jahr = (
-                    680.00 if etablierungs_detail == "Anpflanzung mit Jungpflanzen" else 410.00
-                )
-            else:
-                etablierung_kosten_pro_ha_jahr = 380.00
-            laufende_kosten_pro_ha_jahr = 0.0
-        elif bewirtschaftung == "Schilf":
-            if etablierungs_art == "Erstetablierung":
-                etablierung_kosten_pro_ha_jahr = (
-                    378.50 if etablierungs_detail == "Anpflanzung mit Jungpflanzen" else 247.22
-                )
-            else:
-                etablierung_kosten_pro_ha_jahr = 224.00
-            laufende_kosten_pro_ha_jahr = 693.75
-        else:
-            if etablierungs_art == "Erstetablierung":
-                etablierung_kosten_pro_ha_jahr = (
-                    450.0 if etablierungs_detail == "Anpflanzung mit Jungpflanzen" else 250.0
-                )
-            elif etablierungs_art == "Natürliche Sukzession":
-                etablierung_kosten_pro_ha_jahr = 80.0
-            else:
-                etablierung_kosten_pro_ha_jahr = 0.0
-            laufende_kosten_pro_ha_jahr = 0.0
-
-        sonderkosten_schilf_pro_ha_jahr = 0.0
-        entfaellt_ernte_und_transport = False
-        if bewirtschaftung == "Schilf" and verwertung == "Thermische Verwertung" and folge_auswahl == "Ethanol":
-            sonderkosten_schilf_pro_ha_jahr = 2387.00
-            entfaellt_ernte_und_transport = True
-        elif bewirtschaftung == "Schilf" and verwertung == "Energetische Verwertung" and folge_auswahl == "Biogasanlage":
-            sonderkosten_schilf_pro_ha_jahr = 1900.00
-            entfaellt_ernte_und_transport = True
-
-        if entfaellt_ernte_und_transport or (bewirtschaftung == "Schilf" and ernteform_biomasse == "Loses Langgut"):
-            erntekosten_pro_ha_jahr = 0.0
-        elif bewirtschaftung == "Schilf":
-            if ernteform_biomasse in ["Rundballen", "Quaderballen", "Häckselgut"]:
-                erntekosten_pro_ha_jahr = 410.00
-            elif ernteform_biomasse == "Bunde":
-                erntekosten_pro_ha_jahr = 640.00
-            elif ernteform_biomasse == "Pelletierte Form (mobile Pelletierungsmaschine)":
-                erntekosten_pro_ha_jahr = 2719.43 if mahd_zeitpunkt == "Sommermahd" else 1759.10
-            else:
-                erntekosten_pro_ha_jahr = 350.00
-        else:
-            if ernteform_biomasse == "Pelletierte Form (mobile Pelletierungsmaschine)":
-                erntekosten_pro_ha_jahr = 2719.43 if mahd_zeitpunkt == "Sommermahd" else 1759.10
-            else:
-                erntekosten_pro_ha_jahr = {
-                    None: 120.0,
-                    "Eigene Maschinen vorhanden, die auf der Fläche fahren können": 150.0,
-                    "Zugang zu einem Maschinenring": 220.0,
-                    "Vorhandene Maschinen können angepasst werden": 260.0,
-                    "Spezialtechnik kaufen": 420.0,
-                    "Spezialfirmen beauftragen": 480.0
-                }[erntetechnik]
-
-        if ernteform_biomasse in ["Rundballen", "Quaderballen"] and mahd_zeitpunkt == "Wintermahd":
-            erntekosten_pro_ha_jahr += {
-                "Pellets": 569.97,
-                "Briketts": 588.00,
-                "Pressen": 392.00
-            }.get(ballen_winter_option, 0.0)
-
-        ist_mobile_pellet_oder_brikett = ernteform_biomasse in [
-            "Pelletierte Form (mobile Pelletierungsmaschine)",
-            "Brikettierte Form (mobile Brikettierungsmaschine)"
-        ]
-        endprodukt_kosten_pro_ha_jahr = 0.0
-        if not ist_mobile_pellet_oder_brikett:
-            if (
-                folge_auswahl in ["Pellets", "Pellets und Briketts", "Stationäre Pelletieranlage", "Brennstoff-Pellets / Briketts"]
-                or ballen_winter_option == "Pellets"
-            ):
-                endprodukt_kosten_pro_ha_jahr = 1000.00
-            elif folge_auswahl in ["Briketts"] or ballen_winter_option == "Briketts":
-                endprodukt_kosten_pro_ha_jahr = 800.00
-            elif (
-                folge_auswahl in ["Formteile", "Plattenwerkstoffe", "Faserplatten und Biokunststoffe"]
-                or verwertung in ["Werkstoffe", "Faserplatten & Dämmstoffe"]
-            ):
-                endprodukt_kosten_pro_ha_jahr = 920.00
-            elif folge_auswahl == "Biokunststoffe" or verwertung == "Biokunststoffe":
-                endprodukt_kosten_pro_ha_jahr = 1280.00
-            elif (
-                folge_auswahl in ["Einblasdämmung", "Dämmmatten", "Dämmstoffe (Einblasdämmung / Dämmmatten)"]
-                or verwertung == "Dämm- und Baustoffe"
-            ):
-                endprodukt_kosten_pro_ha_jahr = 11200.00
-
-        transport_kosten_pro_ha_jahr = 0.0
-        if not entfaellt_ernte_und_transport:
-            ist_pellet_brikett_produkt = (
-                ist_mobile_pellet_oder_brikett
-                or folge_auswahl in [
-                    "Pellets",
-                    "Briketts",
-                    "Pellets und Briketts",
-                    "Stationäre Pelletieranlage",
-                    "Brennstoff-Pellets / Briketts"
-                ]
-                or ballen_winter_option in ["Pellets", "Briketts"]
-            )
-
-            ist_dachschilf_bunde_langgut = (
-                verwertung == "Dachreed"
-                or folge_auswahl == "Sortierung zu Dachreetbunden"
-                or ernteform_biomasse in ["Bunde", "Loses Langgut"]
-            )
-
-            if ernteform_biomasse == "Häckselgut":
-                if mahd_zeitpunkt == "Sommermahd":
-                    if transport_bekannt == "Ja":
-                        transport_kosten_pro_ha_jahr = {
-                            2.5: 137.87,
-                            5.0: 165.14,
-                            10.0: 221.19,
-                            20.0: 331.79,
-                            30.0: 443.90,
-                            50.0: 666.60
-                        }.get(transport_km, 387.85)
-                    else:
-                        transport_kosten_pro_ha_jahr = 387.85
-                else:
-                    if transport_bekannt == "Ja":
-                        transport_kosten_pro_ha_jahr = {
-                            2.5: 89.18,
-                            5.0: 106.82,
-                            10.0: 143.08,
-                            20.0: 214.62,
-                            30.0: 287.14,
-                            50.0: 431.20
-                        }.get(transport_km, 250.88)
-                    else:
-                        transport_kosten_pro_ha_jahr = 250.88
-
-            elif ist_dachschilf_bunde_langgut:
-                if mahd_zeitpunkt == "Sommermahd":
-                    if flaechen_groesse >= 2.5:
-                        if transport_bekannt == "Ja":
-                            transport_kosten_pro_ha_jahr = {
-                                2.5: 89.39,
-                                5.0: 99.99,
-                                10.0: 122.72,
-                                20.0: 166.65,
-                                30.0: 212.10,
-                                50.0: 299.997
-                            }.get(transport_km, 189.76)
-                        else:
-                            transport_kosten_pro_ha_jahr = 189.76
-                    else:
-                        if transport_bekannt == "Ja":
-                            transport_kosten_pro_ha_jahr = {
-                                2.5: 212.10,
-                                5.0: 236.34,
-                                10.0: 284.82,
-                                20.0: 383.30,
-                                30.0: 480.26,
-                                50.0: 677.21
-                            }.get(transport_km, 431.78)
-                        else:
-                            transport_kosten_pro_ha_jahr = 431.78
-                else:
-                    if flaechen_groesse >= 2.5:
-                        if transport_bekannt == "Ja":
-                            transport_kosten_pro_ha_jahr = {
-                                2.5: 57.82,
-                                5.0: 64.68,
-                                10.0: 79.38,
-                                20.0: 107.80,
-                                30.0: 137.20,
-                                50.0: 194.04
-                            }.get(transport_km, 122.50)
-                        else:
-                            transport_kosten_pro_ha_jahr = 122.50
-                    else:
-                        if transport_bekannt == "Ja":
-                            transport_kosten_pro_ha_jahr = {
-                                2.5: 137.20,
-                                5.0: 152.88,
-                                10.0: 184.24,
-                                20.0: 247.94,
-                                30.0: 310.66,
-                                50.0: 438.06
-                            }.get(transport_km, 279.30)
-                        else:
-                            transport_kosten_pro_ha_jahr = 279.30
-
-            elif ist_pellet_brikett_produkt and mahd_zeitpunkt == "Wintermahd":
-                if transport_bekannt == "Ja":
-                    transport_kosten_pro_ha_jahr = {
-                        2.5: 22.54,
-                        5.0: 26.46,
-                        10.0: 33.32,
-                        20.0: 47.04,
-                        30.0: 59.78,
-                        50.0: 87.22
-                    }.get(transport_km, 53.41)
-                else:
-                    transport_kosten_pro_ha_jahr = 53.41
-
-            elif ernteform_biomasse in ["Rundballen", "Quaderballen"]:
-                if mahd_zeitpunkt == "Sommermahd":
-                    if transport_bekannt == "Ja":
-                        transport_kosten_pro_ha_jahr = {
-                            2.5: 86.36,
-                            5.0: 98.48,
-                            10.0: 119.69,
-                            20.0: 163.62,
-                            30.0: 207.56,
-                            50.0: 296.94
-                        }.get(transport_km, 185.59)
-                    else:
-                        transport_kosten_pro_ha_jahr = 185.59
-                else:
-                    if transport_bekannt == "Ja":
-                        transport_kosten_pro_ha_jahr = {
-                            2.5: 55.86,
-                            5.0: 63.70,
-                            10.0: 77.42,
-                            20.0: 105.84,
-                            30.0: 134.26,
-                            50.0: 192.08
-                        }.get(transport_km, 120.05)
-                    else:
-                        transport_kosten_pro_ha_jahr = 120.05
-
-            elif transport_bekannt == "Ja":
-                transport_kosten_pro_ha_jahr = transport_km * 3.5
-
-        lager_kosten_pro_ha_jahr = 0.0
-        if lagerung_geplant == "Ja" and ernteform_biomasse not in ["Bunde", "Loses Langgut"]:
-            ist_pellet_brikett_lager = (
-                ist_mobile_pellet_oder_brikett
-                or folge_auswahl in [
-                    "Pellets",
-                    "Briketts",
-                    "Pellets und Briketts",
-                    "Stationäre Pelletieranlage",
-                    "Brennstoff-Pellets / Briketts"
-                ]
-                or ballen_winter_option in ["Pellets", "Briketts"]
-            )
-
-            if ist_pellet_brikett_lager:
-                if lagerung_art == "In einer Halle":
-                    lager_kosten_pro_ha_jahr = 178.01 if mahd_zeitpunkt == "Sommermahd" else 115.15
-            elif ernteform_biomasse == "Häckselgut":
-                if mahd_zeitpunkt == "Sommermahd":
-                    lager_kosten_pro_ha_jahr = {
-                        "In einer Halle": 227.25,
-                        "Auf einer freien Fläche mit Abdeckung": 86.36
-                    }.get(lagerung_art, 0.0)
-                else:
-                    lager_kosten_pro_ha_jahr = {
-                        "In einer Halle": 147.00,
-                        "Auf einer freien Fläche mit Abdeckung": 55.86
-                    }.get(lagerung_art, 0.0)
-            elif ernteform_biomasse in ["Rundballen", "Quaderballen"]:
-                if mahd_zeitpunkt == "Sommermahd":
-                    lager_kosten_pro_ha_jahr = {
-                        "In einer Halle": 386.33,
-                        "In einem Altgebäude": 166.65,
-                        "Auf einer freien Fläche mit Abdeckung": 80.30
-                    }.get(lagerung_art, 0.0)
-                else:
-                    lager_kosten_pro_ha_jahr = {
-                        "In einer Halle": 249.90,
-                        "In einem Altgebäude": 107.80,
-                        "Auf einer freien Fläche mit Abdeckung": 51.94
-                    }.get(lagerung_art, 0.0)
-            else:
-                lager_kosten_pro_ha_jahr = {
-                    "In einer Halle": 120.0,
-                    "In einem Altgebäude": 65.0,
-                    "Auf einer freien Fläche mit Abdeckung": 35.0
-                }.get(lagerung_art, 0.0)
-
-        kosten_bauer_jahr = (
-            flaechen_groesse * (
-                etablierung_kosten_pro_ha_jahr
-                + laufende_kosten_pro_ha_jahr
-                + sonderkosten_schilf_pro_ha_jahr
-                + erntekosten_pro_ha_jahr
-                + endprodukt_kosten_pro_ha_jahr
-                + transport_kosten_pro_ha_jahr
-                + lager_kosten_pro_ha_jahr
-            )
-            + kauf_annuitaet_jahr
-        )
-
-        kosten_volk_jahr = (
-            flaechen_groesse * 850.0
-            + flaechen_groesse * (
-                etablierung_kosten_pro_ha_jahr
-                + laufende_kosten_pro_ha_jahr
-                + sonderkosten_schilf_pro_ha_jahr
-                + endprodukt_kosten_pro_ha_jahr
-            )
-            + kauf_annuitaet_jahr
-        )
-
-        nutzung_erloes_pro_ha_jahr = {
-            "Rohrglanzgras": 950.0,
-            "Schwarzerle": 232.0,
-            "Nasswiese": 750.0,
-            "Schilf": 1050.0,
-            "Rohrkolben": 1150.0,
-            "Torfmoos": 1400.0,
-            "Tierhaltung": 900.0,
-            "Photo-Voltaik": 2200.0,
-            "Seggen": 700.0
-        }.get(bewirtschaftung, 850.0)
-
-        if bewirtschaftung == "Schilf":
-            ist_sommer = (mahd_zeitpunkt == "Sommermahd")
-
-            if verwertung == "Dachreed" or folge_auswahl == "Sortierung zu Dachreetbunden":
-                nutzung_erloes_pro_ha_jahr = 4704.00
-            elif verwertung == "Dämmplatten" or folge_auswahl in ["Dämmplatten", "Dämmplatten & Leichtbaumatten"]:
-                nutzung_erloes_pro_ha_jahr = 4410.00
-            elif folge_auswahl in ["Einblasdämmung", "Dämmmatten"]:
-                nutzung_erloes_pro_ha_jahr = 13600.00
-            elif folge_auswahl == "Putzträger":
-                nutzung_erloes_pro_ha_jahr = 1750.00
-            elif folge_auswahl == "Zuschlagstoff für Lehm- und Kalkputze":
-                nutzung_erloes_pro_ha_jahr = 1400.00
-            elif folge_auswahl == "Papier- und Kartonherstellung" or verwertung == "Papier herstellen":
-                nutzung_erloes_pro_ha_jahr = 1127.00
-            elif folge_auswahl in ["Plattenwerkstoffe", "Faserplatten und Biokunststoffe"] or verwertung == "Faserplatten & Dämmstoffe":
-                nutzung_erloes_pro_ha_jahr = 632.50 if ist_sommer else 2400.00
-            elif folge_auswahl == "Formteile":
-                nutzung_erloes_pro_ha_jahr = 715.00 if ist_sommer else 1440.00
-            elif (
-                ist_mobile_pellet_oder_brikett
-                or folge_auswahl in [
-                    "Pellets",
-                    "Briketts",
-                    "Pellets und Briketts",
-                    "Stationäre Pelletieranlage",
-                    "Brennstoff-Pellets / Briketts"
-                ]
-                or ballen_winter_option in ["Pellets", "Briketts"]
-            ):
-                nutzung_erloes_pro_ha_jahr = 2100.00
-            elif verwertung == "Thermische Verwertung" and folge_auswahl == "Verbrennung":
-                if ernteform_biomasse == "Häckselgut":
-                    nutzung_erloes_pro_ha_jahr = 1430.80
-                elif ernteform_biomasse in ["Rundballen", "Quaderballen"]:
-                    nutzung_erloes_pro_ha_jahr = (
-                        950.60 if etablierungs_art == "Erstetablierung" else 676.20
-                    )
-            elif folge_auswahl == "Heu":
-                nutzung_erloes_pro_ha_jahr = 211.50 if ist_sommer else 395.25
-            elif folge_auswahl in ["Biogasproduktion", "Biogassubstrat", "Biogasanlage", "Biogas"]:
-                nutzung_erloes_pro_ha_jahr = 100.00
-            elif verwertung in ["Kultursubstrate", "Torfersatz in Kultursubstraten"]:
-                nutzung_erloes_pro_ha_jahr = 375.00 if ist_sommer else 1200.00
-            elif folge_auswahl == "Torf- und Kompostersatz":
-                nutzung_erloes_pro_ha_jahr = 275.00 if ist_sommer else 480.00
-            elif folge_auswahl == "Mulchmaterial" or verwertung == "Mulch-Pellets":
-                nutzung_erloes_pro_ha_jahr = 225.00 if ist_sommer else 720.00
-            elif verwertung in ["Einstreu", "Tiereinstreu"] or folge_auswahl in ["Einstreu", "Tiereinstreu"]:
-                nutzung_erloes_pro_ha_jahr = 720.00
-            elif folge_auswahl in ["Raufutter", "Silage"] or verwertung == "Raufutterersatz":
-                nutzung_erloes_pro_ha_jahr = 500.00
-            elif folge_auswahl == "Dünger" or verwertung == "Organischer Dünger":
-                nutzung_erloes_pro_ha_jahr = 300.00 if ist_sommer else 160.00
-
-        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + nutzung_erloes_pro_ha_jahr)
-        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
-
-    kosten_pro_t_bauer = (kosten_bauer_jahr / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0
-    kosten_pro_t_volk = (kosten_volk_jahr / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0
-
-    if st.session_state.moor_step == 2:
-        st.markdown("---")
-        col1, col2 = st.columns(2)
-        with col1:
-            st.metric(label="Abgeschiedenes / Eingespartes CO₂", value=f"{co2_minderung_moor:,.1f} t/Jahr")
-            st.metric(label="Gesamtkosten / Jahr (Bauer)", value=f"{kosten_bauer_jahr:,.2f} €")
-            st.metric(label="Gesamtkosten / Jahr (Volkswirtschaft)", value=f"{kosten_volk_jahr:,.2f} €")
-        with col2:
-            st.metric(label="Kosten pro Tonne CO₂ (Bauer)", value=f"{kosten_pro_t_bauer:,.2f} € / t CO₂")
-            st.metric(label="Kosten pro Tonne CO₂ (Volkswirtschaft)", value=f"{kosten_pro_t_volk:,.2f} € / t CO₂")
-            st.metric(label="Netto-Ertrag (Erlös - Kosten Bauer)", value=f"{netto_ertrag_moor:,.2f} €/Jahr")
-
-
-# ==========================================
-# TAB 2: BECCS-BERECHNUNG
-# ==========================================
-with tab2:
-    st.header("BECCS-Berechnung (Carbon Capture & Storage)")
-
-    beccs_technologie = st.selectbox(
-        "Technologie zur CO₂-Abscheidung:",
-        ["Aminwäsche (Post-Combustion)", "Oxyfuel-Verfahren", "Druckwechseladsorption (PSA)"],
-        key="beccs_tech"
-    )
-    bauflaeche = st.number_input(
-        "Baufläche der BECCS-Anlage (m²):",
-        min_value=0.0,
-        value=2500.0,
-        step=100.0,
-        key="beccs_flaeche"
-    )
-    biomasse_herkunft = st.selectbox(
-        "Herkunft der Biomasse:",
-        ["Regional (< 50 km)", "National (50 - 200 km)", "International (> 200 km)"],
-        key="beccs_herkunft"
-    )
-    biomasse_art = st.selectbox(
-        "Woraus besteht die Biomasse (Zusammensetzung):",
-        ["Forstrestholz / Altholz", "Landwirtschaftliche Reststoffe (Stroh)", "Spezielle Energiepflanzen (Miscanthus)"],
-        key="beccs_art"
-    )
-    biomasse_menge = st.number_input(
-        "Biomasse-Einsatz (t/Jahr):",
-        min_value=0.0,
-        value=5000.0,
-        step=100.0,
-        key="beccs_biomasse"
-    )
-    abscheide_grad = st.slider(
-        "CO₂-Abscheidegrad (%):",
-        min_value=50,
-        max_value=100,
-        value=90,
-        key="beccs_grad"
-    )
-    co2_preis = st.number_input(
-        "Aktueller CO₂-Zertifikatspreis (€/t CO₂):",
-        min_value=0.0,
-        value=120.0,
-        step=5.0,
-        key="beccs_preis"
-    )
-
-    tech_kosten_faktor = {
-        "Aminwäsche (Post-Combustion)": 90.0,
-        "Oxyfuel-Verfahren": 110.0,
-        "Druckwechseladsorption (PSA)": 80.0
-    }[beccs_technologie]
-
-    herkunft_faktor = {
-        "Regional (< 50 km)": 10.0,
-        "National (50 - 200 km)": 25.0,
-        "International (> 200 km)": 50.0
-    }[biomasse_herkunft]
-
-    biomasse_faktor = {
-        "Forstrestholz / Altholz": 15.0,
-        "Landwirtschaftliche Reststoffe (Stroh)": 20.0,
-        "Spezielle Energiepflanzen (Miscanthus)": 40.0
-    }[biomasse_art]
-
-    flaechen_kosten_jahr = bauflaeche * 15.0
-    co2_abgeschieden = biomasse_menge * 1.2 * (abscheide_grad / 100)
-
-    if co2_abgeschieden > 0:
-        gesamtkosten_jahr_beccs = (tech_kosten_faktor + herkunft_faktor + biomasse_faktor) * co2_abgeschieden + flaechen_kosten_jahr
-        kosten_pro_tonne_beccs = gesamtkosten_jahr_beccs / co2_abgeschieden
-    else:
-        gesamtkosten_jahr_beccs = 0.0
-        kosten_pro_tonne_beccs = 0.0
-
-    co2_erloes_beccs = co2_abgeschieden * co2_preis
-    gewinn_verlust_beccs = co2_erloes_beccs - gesamtkosten_jahr_beccs
-    beccs_volk_kosten_jahr = gesamtkosten_jahr_beccs * 0.4
-
-    st.markdown("---")
-    col1, col2 = st.columns(2)
-    with col1:
-        st.metric(label="Abgeschiedenes CO₂", value=f"{co2_abgeschieden:,.1f} t/Jahr")
-        st.metric(label="Gesamtkosten / Jahr (Firma)", value=f"{gesamtkosten_jahr_beccs:,.2f} €")
-    with col2:
-        st.metric(label="Kosten pro Tonne CO₂", value=f"{kosten_pro_tonne_beccs:,.2f} € / t CO₂")
-        st.metric(label="Netto-Ertrag (Erlös - Kosten)", value=f"{gewinn_verlust_beccs:,.2f} €/Jahr")
-
-
-# ==========================================
-# TAB 3: 10-JAHRES-VERGLEICH
-# ==========================================
-with tab3:
-    st.header("📊 10-Jahres-Vergleich: Moor & BECCS")
-
-    jahre = list(range(1, 11))
-
-    moor_bauer_ertraege_10j = [netto_ertrag_moor * j for j in jahre]
-    moor_volk_kosten_10j = [kosten_volk_jahr * j for j in jahre]
-    beccs_firma_kosten_10j = [gesamtkosten_jahr_beccs * j for j in jahre]
-    beccs_volk_kosten_10j = [beccs_volk_kosten_jahr * j for j in jahre]
-
-    fig = go.Figure()
-
-    fig.add_trace(go.Scatter(
-        x=jahre,
-        y=moor_bauer_ertraege_10j,
-        mode="lines",
-        name="Moor: Erträge Bauern",
-        line=dict(color="green", dash="dash")
-    ))
-
-    fig.add_trace(go.Scatter(
-        x=jahre,
-        y=moor_volk_kosten_10j,
-        mode="lines",
-        name="Moor: Kosten Volkswirtschaft",
-        line=dict(color="green", dash="solid")
-    ))
-
-    fig.add_trace(go.Scatter(
-        x=jahre,
-        y=beccs_firma_kosten_10j,
-        mode="lines",
-        name="BECCS: Kosten Firma",
-        line=dict(color="blue", dash="dash")
-    ))
-
-    fig.add_trace(go.Scatter(
-        x=jahre,
-        y=beccs_volk_kosten_10j,
-        mode="lines",
-        name="BECCS: Kosten Volkswirtschaft",
-        line=dict(color="blue", dash="solid")
-    ))
-
-    fig.update_layout(
-        title="Entwicklung über 10 Jahre (€)",
-        xaxis_title="Jahre",
-        yaxis_title="Euro (€)",
-        template="plotly_white"
-    )
-
-    st.plotly_chart(fig, use_container_width=True)
+                elif ist_torfmoos:
+                    beste_km, _ = beste_option_erm
