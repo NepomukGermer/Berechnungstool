@@ -67,6 +67,108 @@ def opt_selectbox(label, options, key, aktiv, beste_opt=None, index=None, format
 
 
 # ==========================================
+# BERECHNUNGSLOGIK TIERHALTUNG
+# ==========================================
+def tierhaltung_haltungssysteme_fuer(vermarktung_art):
+    if vermarktung_art == "Wildgatter":
+        return ["Vollweidesystem"]
+    return ["Teilweidesystem", "Vollweidesystem"]
+
+
+def berechne_tierhaltung_kosten_und_erloes(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    tier_art,
+    vermarktung_art,
+    haltung_system,
+    produktionsziel,
+    kaufkosten_gesamt
+):
+    ta = tier_art or "Wasserbüffel"
+    va = vermarktung_art or "Eigene Flächen (Weide)"
+    hs = haltung_system or "Teilweidesystem"
+    pz = produktionsziel or "Fleisch"
+
+    if va == "Wildgatter":
+        hs = "Vollweidesystem"
+        bereitstellung_ha = 547.00
+        tier_kosten_ha = 1532.50 if pz == "Zucht" else 1862.50
+        erloes_ha = 620.00 if pz == "Zucht" else 950.00
+    else:
+        bereitstellung_ha = 0.0 if va == "Vertragsnaturschutz" else 547.50
+
+        if hs == "Teilweidesystem":
+            if ta == "Wasserbüffel":
+                tier_kosten_ha = 1551.00 if pz == "Zucht" else 1981.00
+            else:
+                tier_kosten_ha = 1466.00 if pz == "Zucht" else 1871.00
+        else:
+            if ta == "Wasserbüffel":
+                tier_kosten_ha = 1128.00 if pz == "Zucht" else 1507.00
+            else:
+                tier_kosten_ha = 1078.00 if pz == "Zucht" else 1437.00
+
+        if va == "Vertragsnaturschutz":
+            erloes_ha = 600.00 if hs == "Teilweidesystem" else 450.00
+        else:
+            if hs == "Vollweidesystem":
+                if ta == "Wasserbüffel":
+                    erloes_ha = 790.00 if pz == "Zucht" else 1250.00
+                else:
+                    erloes_ha = 710.00 if pz == "Zucht" else 1146.50
+            else:
+                if ta == "Wasserbüffel":
+                    erloes_ha = 920.00 if pz == "Zucht" else 1450.00
+                else:
+                    erloes_ha = 820.00 if pz == "Zucht" else 1320.00
+
+    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
+    kosten_pro_ha = bereitstellung_ha + tier_kosten_ha + kauf_annuitaet_pro_ha
+    netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_pro_ha) * flaechen_groesse
+
+    return {
+        "bereitstellung": bereitstellung_ha,
+        "tier_kosten": tier_kosten_ha,
+        "erloes_ha": erloes_ha,
+        "netto_gesamt": netto_gesamt
+    }
+
+
+def max_netto_fuer_tierhaltung_teilbaum(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    kaufkosten_gesamt,
+    tier_art=None,
+    vermarktung_art=None,
+    haltung_system=None,
+    produktionsziel=None
+):
+    ta_liste = [tier_art] if tier_art is not None else ["Wasserbüffel", "Robustrinder"]
+    va_liste = [vermarktung_art] if vermarktung_art is not None else ["Eigene Flächen (Weide)", "Vertragsnaturschutz", "Wildgatter"]
+    pz_liste = [produktionsziel] if produktionsziel is not None else ["Fleisch", "Zucht"]
+    bester_netto = None
+
+    for ta in ta_liste:
+        for va in va_liste:
+            hs_erlaubt = tierhaltung_haltungssysteme_fuer(va)
+            hs_liste = [haltung_system] if (haltung_system is not None and haltung_system in hs_erlaubt) else hs_erlaubt
+            for hs in hs_liste:
+                for pz in pz_liste:
+                    netto = berechne_tierhaltung_kosten_und_erloes(
+                        flaechen_groesse=flaechen_groesse,
+                        bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
+                        tier_art=ta,
+                        vermarktung_art=va,
+                        haltung_system=hs,
+                        produktionsziel=pz,
+                        kaufkosten_gesamt=kaufkosten_gesamt
+                    )["netto_gesamt"]
+                    if bester_netto is None or netto > bester_netto:
+                        bester_netto = netto
+    return bester_netto if bester_netto is not None else 0.0
+
+
+# ==========================================
 # BERECHNUNGSLOGIK SCHWARZERLE
 # ==========================================
 def berechne_schwarzerle_kosten_und_erloes(
@@ -86,7 +188,7 @@ def berechne_schwarzerle_kosten_und_erloes(
         erloes_ha = 280.00
     else:
         if verwertung == "Mit Stammholz":
-            erloes_ha = 128.00 + 104.00  # 232.00 €/ha/a
+            erloes_ha = 128.00 + 104.00
         else:
             erloes_ha = 190.00
 
@@ -1491,9 +1593,10 @@ with tab1:
     folge_auswahl = st.session_state.get("moor_folge_val", None)
     unter_folge_auswahl = st.session_state.get("moor_unter_folge_val", None)
     ballen_winter_option = st.session_state.get("moor_ballen_winter_val", None)
-    tier_art = st.session_state.get("moor_tier_art_val", None)
-    tier_haltungssystem = st.session_state.get("moor_tier_haltung_val", None)
-    tier_vermarktung = st.session_state.get("moor_tier_vermarktung_val", None)
+    tier_art = st.session_state.get("moor_tier_art_val", "Wasserbüffel")
+    tier_vermarktung_art = st.session_state.get("moor_tier_vermarktung_art_val", "Eigene Flächen (Weide)")
+    tier_haltungssystem = st.session_state.get("moor_tier_haltung_val", "Teilweidesystem")
+    tier_produktionsziel = st.session_state.get("moor_tier_produktionsziel_val", "Fleisch")
     erntetechnik = st.session_state.get("moor_erntetechnik_val", None)
 
     transport_bekannt = st.session_state.get("moor_transport_bekannt_val", "Nein")
@@ -1756,7 +1859,8 @@ with tab1:
         ist_rohrkolben = (bewirtschaftung == "Rohrkolben")
         ist_rgg = (bewirtschaftung == "Rohrglanzgras")
         ist_erle = (bewirtschaftung == "Schwarzerle")
-        hat_opt_highlight = ist_schilf or ist_rohrkolben or ist_rgg or ist_erle
+        ist_tier_direkt = (bewirtschaftung == "Tierhaltung")
+        hat_opt_highlight = ist_schilf or ist_rohrkolben or ist_rgg or ist_erle or ist_tier_direkt
 
         mahd_tmp = mahd_zeitpunkt
         ernteform_tmp = None
@@ -1765,9 +1869,10 @@ with tab1:
         folge_tmp = None
         unter_folge_tmp = None
         ballen_winter_tmp = None
-        tier_art_tmp = None
-        tier_haltung_tmp = None
-        tier_vermarktung_tmp = None
+        tier_art_tmp = tier_art
+        tier_vermarktung_art_tmp = tier_vermarktung_art
+        tier_haltung_tmp = tier_haltungssystem
+        tier_produktionsziel_tmp = tier_produktionsziel
         erntetechnik_tmp = None
         transport_bekannt_tmp = "Nein"
         transport_km_tmp = 10.0
@@ -2672,17 +2777,23 @@ with tab1:
                     ["Wasserbüffel", "Robustrinder"],
                     key="nasswiese_tierart"
                 )
+                tier_vermarktung_art_tmp = st.selectbox(
+                    "Wie erfolgt die Flächen- bzw. Haltungsform?",
+                    ["Eigene Flächen (Weide)", "Vertragsnaturschutz", "Wildgatter"],
+                    key="nasswiese_tier_vermarktung_form"
+                )
+                hs_opts = tierhaltung_haltungssysteme_fuer(tier_vermarktung_art_tmp)
                 tier_haltung_tmp = st.selectbox(
-                    "Wie wird die Bewirtschaftung durchgeführt?",
-                    ["Ganzjährig", "Extensiv", "Vollweidesystem", "Teilweidesystem"],
-                    key="nasswiese_tierhaltung_system"
+                    "Welches Weide- bzw. Haltungssystem wird eingesetzt?",
+                    hs_opts,
+                    key=f"nasswiese_tierhaltung_system_{tier_vermarktung_art_tmp}"
                 )
-                tier_vermarktung_tmp = st.radio(
-                    "Wie soll die Nutzung / Vermarktung erfolgen?",
-                    ["Tier selbst verkaufen", "Als Fleischprodukt verkaufen", "Landschaftspflege"],
-                    key="nasswiese_tier_vermarktung"
+                tier_produktionsziel_tmp = st.radio(
+                    "Welches Produktionsziel verfolgen Sie?",
+                    ["Fleisch", "Zucht"],
+                    key="nasswiese_tier_produktionsziel"
                 )
-                folge_tmp = f"{tier_art_tmp} – {tier_haltung_tmp} – {tier_vermarktung_tmp}"
+                folge_tmp = f"{tier_art_tmp} – {tier_vermarktung_art_tmp} – {tier_haltung_tmp} – {tier_produktionsziel_tmp}"
 
             elif verwertung_tmp == "Landwirtschaftliche Nutzung":
                 folge_tmp = st.selectbox(
@@ -2725,22 +2836,69 @@ with tab1:
         # E) Tierhaltung (direkt gewählt)
         elif bewirtschaftung == "Tierhaltung":
             verwertung_tmp = "Tierhaltung"
+
+            tier_art_opts = ["Wasserbüffel", "Robustrinder"]
+            beste_ta, _ = beste_option_ermitteln(
+                tier_art_opts,
+                lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, tier_art=opt
+                )
+            )
             tier_art_tmp = st.radio(
                 "Welche Tierart möchten Sie halten?",
-                ["Wasserbüffel", "Robustrinder"],
+                tier_art_opts,
+                format_func=lambda opt: format_radio_option(opt, beste_ta, True),
                 key="tierhaltung_art_direkt"
             )
-            tier_haltung_tmp = st.selectbox(
-                "Wie wird die Bewirtschaftung durchgeführt?",
-                ["Ganzjährig", "Extensiv", "Vollweidesystem", "Teilweidesystem"],
-                key="tierhaltung_system_direkt"
+
+            va_opts = ["Eigene Flächen (Weide)", "Vertragsnaturschutz", "Wildgatter"]
+            beste_va, _ = beste_option_ermitteln(
+                va_opts,
+                lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
+                    tier_art=tier_art_tmp, vermarktung_art=opt
+                )
             )
-            tier_vermarktung_tmp = st.radio(
-                "Wie soll die Nutzung / Vermarktung erfolgen?",
-                ["Tier selbst verkaufen", "Als Fleischprodukt verkaufen", "Landschaftspflege"],
-                key="tierhaltung_vermarktung_direkt"
+            tier_vermarktung_art_tmp = opt_selectbox(
+                "Wie möchten Sie die Flächen- und Weidenutzung gestalten?",
+                va_opts,
+                key="tierhaltung_vermarktung_art_direkt",
+                aktiv=True,
+                beste_opt=beste_va
             )
-            folge_tmp = f"{tier_art_tmp} – {tier_haltung_tmp} – {tier_vermarktung_tmp}"
+
+            hs_opts = tierhaltung_haltungssysteme_fuer(tier_vermarktung_art_tmp)
+            beste_hs, _ = beste_option_ermitteln(
+                hs_opts,
+                lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
+                    tier_art=tier_art_tmp, vermarktung_art=tier_vermarktung_art_tmp, haltung_system=opt
+                )
+            )
+            tier_haltung_tmp = opt_selectbox(
+                "Welches Weidesystem soll eingesetzt werden?",
+                hs_opts,
+                key=f"tierhaltung_system_direkt_{tier_vermarktung_art_tmp}",
+                aktiv=True,
+                beste_opt=beste_hs
+            )
+
+            pz_opts = ["Fleisch", "Zucht"]
+            beste_pz, _ = beste_option_ermitteln(
+                pz_opts,
+                lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
+                    tier_art=tier_art_tmp, vermarktung_art=tier_vermarktung_art_tmp,
+                    haltung_system=tier_haltung_tmp, produktionsziel=opt
+                )
+            )
+            tier_produktionsziel_tmp = st.radio(
+                "Welches Produktionsziel verfolgen Sie?",
+                pz_opts,
+                format_func=lambda opt: format_radio_option(opt, beste_pz, True),
+                key="tierhaltung_produktionsziel_direkt"
+            )
+            folge_tmp = f"{tier_art_tmp} – {tier_vermarktung_art_tmp} – {tier_haltung_tmp} – {tier_produktionsziel_tmp}"
 
         # Allgemeine Folgeabfragen (nur wenn bei Ballen nicht schon eine Weiterverarbeitung gewählt wurde)
         if not ballen_endprodukt_gewuenscht:
@@ -2977,6 +3135,7 @@ with tab1:
         hat_transport_gut = (
             not keine_ernte_und_kein_transport
             and not ist_erle
+            and not ist_tierhaltung
             and (
                 ist_rohrkolben
                 or ist_rgg
@@ -3248,8 +3407,9 @@ with tab1:
         st.session_state.moor_unter_folge_val = unter_folge_tmp
         st.session_state.moor_ballen_winter_val = ballen_winter_tmp
         st.session_state.moor_tier_art_val = tier_art_tmp
+        st.session_state.moor_tier_vermarktung_art_val = tier_vermarktung_art_tmp
         st.session_state.moor_tier_haltung_val = tier_haltung_tmp
-        st.session_state.moor_tier_vermarktung_val = tier_vermarktung_tmp
+        st.session_state.moor_tier_produktionsziel_val = tier_produktionsziel_tmp
         st.session_state.moor_erntetechnik_val = erntetechnik_tmp
         st.session_state.moor_transport_bekannt_val = transport_bekannt_tmp
         st.session_state.moor_transport_km_val = transport_km_tmp
@@ -3264,8 +3424,9 @@ with tab1:
         unter_folge_auswahl = unter_folge_tmp
         ballen_winter_option = ballen_winter_tmp
         tier_art = tier_art_tmp
+        tier_vermarktung_art = tier_vermarktung_art_tmp
         tier_haltungssystem = tier_haltung_tmp
-        tier_vermarktung = tier_vermarktung_tmp
+        tier_produktionsziel = tier_produktionsziel_tmp
         erntetechnik = erntetechnik_tmp
         transport_bekannt = transport_bekannt_tmp
         transport_km = transport_km_tmp
@@ -3285,7 +3446,28 @@ with tab1:
 
     kauf_annuitaet_jahr = kaufkosten_gesamt / 10.0
 
-    if bewirtschaftung == "Schwarzerle":
+    if bewirtschaftung == "Tierhaltung" or (bewirtschaftung == "Nasswiese" and verwertung == "Tierhaltung"):
+        tier_daten = berechne_tierhaltung_kosten_und_erloes(
+            flaechen_groesse=flaechen_groesse,
+            bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
+            tier_art=tier_art,
+            vermarktung_art=tier_vermarktung_art,
+            haltung_system=tier_haltungssystem,
+            produktionsziel=tier_produktionsziel,
+            kaufkosten_gesamt=kaufkosten_gesamt
+        )
+        kosten_bauer_jahr = (
+            flaechen_groesse * (tier_daten["bereitstellung"] + tier_daten["tier_kosten"])
+            + kauf_annuitaet_jahr
+        )
+        kosten_volk_jahr = (
+            flaechen_groesse * (850.0 + tier_daten["bereitstellung"] + tier_daten["tier_kosten"])
+            + kauf_annuitaet_jahr
+        )
+        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + tier_daten["erloes_ha"])
+        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
+
+    elif bewirtschaftung == "Schwarzerle":
         erle_daten = berechne_schwarzerle_kosten_und_erloes(
             flaechen_groesse=flaechen_groesse,
             bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
