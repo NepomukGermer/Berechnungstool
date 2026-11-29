@@ -67,6 +67,77 @@ def opt_selectbox(label, options, key, aktiv, beste_opt=None, index=None, format
 
 
 # ==========================================
+# BERECHNUNGSLOGIK SCHWARZERLE
+# ==========================================
+def berechne_schwarzerle_kosten_und_erloes(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    etablierungs_art,
+    umtrieb_art,
+    verwertung,
+    kaufkosten_gesamt
+):
+    etab_ha = 35.38 if etablierungs_art == "Natürliche Sukzession" else 75.77
+    eingriff_ha = 21.00
+    ernte_ha = 120.00
+    laufend_ha = 45.00
+
+    if umtrieb_art == "Kurzumtrieb":
+        erloes_ha = 280.00
+    else:
+        if verwertung == "Mit Stammholz":
+            erloes_ha = 128.00 + 104.00  # 232.00 €/ha/a
+        else:
+            erloes_ha = 190.00
+
+    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
+    kosten_pro_ha = etab_ha + eingriff_ha + ernte_ha + laufend_ha + kauf_annuitaet_pro_ha
+    netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_pro_ha) * flaechen_groesse
+
+    return {
+        "etablierung": etab_ha,
+        "eingriff": eingriff_ha,
+        "ernte": ernte_ha,
+        "laufend": laufend_ha,
+        "erloes_ha": erloes_ha,
+        "netto_gesamt": netto_gesamt
+    }
+
+
+def max_netto_fuer_schwarzerle_teilbaum(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    kaufkosten_gesamt,
+    etab_art=None,
+    umtrieb_art=None,
+    verwertung=None
+):
+    etab_liste = [etab_art] if etab_art is not None else ["Natürliche Sukzession", "Erstetablierung"]
+    umtrieb_liste = [umtrieb_art] if umtrieb_art is not None else ["Langumtrieb", "Kurzumtrieb"]
+    bester_netto = None
+
+    for ea in etab_liste:
+        for ua in umtrieb_liste:
+            verw_liste = (
+                [verwertung]
+                if verwertung is not None
+                else (["Industrie-/Brennholz"] if ua == "Kurzumtrieb" else ["Mit Stammholz", "Nur Brenn-/Industrieholz"])
+            )
+            for v in verw_liste:
+                netto = berechne_schwarzerle_kosten_und_erloes(
+                    flaechen_groesse=flaechen_groesse,
+                    bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
+                    etablierungs_art=ea,
+                    umtrieb_art=ua,
+                    verwertung=v,
+                    kaufkosten_gesamt=kaufkosten_gesamt
+                )["netto_gesamt"]
+                if bester_netto is None or netto > bester_netto:
+                    bester_netto = netto
+    return bester_netto if bester_netto is not None else 0.0
+
+
+# ==========================================
 # BERECHNUNGSLOGIK ROHRGLANZGRAS
 # ==========================================
 def rohrglanzgras_szenario_daten(etablierungs_art, mahd_zeitpunkt):
@@ -1415,7 +1486,7 @@ with tab1:
 
     mahd_zeitpunkt = st.session_state.get("moor_mahd_zeitpunkt_val", "Sommermahd")
     ernteform_biomasse = st.session_state.get("moor_ernteform_val", "Häckselgut")
-    schwarzerle_ernte = st.session_state.get("moor_schwarzerle_ernte_val", "Stammholz")
+    schwarzerle_umtrieb = st.session_state.get("moor_schwarzerle_umtrieb_val", "Langumtrieb")
     verwertung = st.session_state.get("moor_verwertung_val", None)
     folge_auswahl = st.session_state.get("moor_folge_val", None)
     unter_folge_auswahl = st.session_state.get("moor_unter_folge_val", None)
@@ -1600,7 +1671,8 @@ with tab1:
 
         ist_schilf_step1 = (bew_tmp == "Schilf")
         ist_rgg_step1 = (bew_tmp == "Rohrglanzgras")
-        aktiv_step1 = ist_schilf_step1 or ist_rgg_step1
+        ist_erle_step1 = (bew_tmp == "Schwarzerle")
+        aktiv_step1 = ist_schilf_step1 or ist_rgg_step1 or ist_erle_step1
 
         etab_tmp = None
         etab_detail_tmp = None
@@ -1621,6 +1693,13 @@ with tab1:
                         flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, etab_art=opt
                     )
                 )
+            elif ist_erle_step1:
+                beste_etab, _ = beste_option_ermitteln(
+                    etab_optionen,
+                    lambda opt: max_netto_fuer_schwarzerle_teilbaum(
+                        flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, etab_art=opt
+                    )
+                )
 
             etab_tmp = st.radio(
                 "Möchten Sie natürliche Sukzession oder eine Erstetablierung durchführen?",
@@ -1630,7 +1709,7 @@ with tab1:
                 key="input_etablierung"
             )
 
-            if etab_tmp == "Erstetablierung" and not ist_rgg_step1:
+            if etab_tmp == "Erstetablierung" and not ist_rgg_step1 and not ist_erle_step1:
                 detail_optionen = ["Aussaat", "Anpflanzung mit Jungpflanzen"]
                 beste_detail, _ = (None, None)
                 if ist_schilf_step1:
@@ -1651,6 +1730,8 @@ with tab1:
                 )
             elif etab_tmp == "Erstetablierung" and ist_rgg_step1:
                 etab_detail_tmp = "Aussaat"
+            elif etab_tmp == "Erstetablierung" and ist_erle_step1:
+                etab_detail_tmp = "Anpflanzung mit Jungpflanzen"
 
         st.markdown("---")
         if st.button("Weiter →", type="primary", key="btn_weiter_1"):
@@ -1674,11 +1755,12 @@ with tab1:
         ist_schilf = (bewirtschaftung == "Schilf")
         ist_rohrkolben = (bewirtschaftung == "Rohrkolben")
         ist_rgg = (bewirtschaftung == "Rohrglanzgras")
-        hat_opt_highlight = ist_schilf or ist_rohrkolben or ist_rgg
+        ist_erle = (bewirtschaftung == "Schwarzerle")
+        hat_opt_highlight = ist_schilf or ist_rohrkolben or ist_rgg or ist_erle
 
         mahd_tmp = mahd_zeitpunkt
         ernteform_tmp = None
-        schwarzerle_tmp = None
+        umtrieb_tmp = None
         verwertung_tmp = None
         folge_tmp = None
         unter_folge_tmp = None
@@ -2516,22 +2598,45 @@ with tab1:
 
         # B) Schwarzerle
         elif bewirtschaftung == "Schwarzerle":
-            schwarzerle_tmp = st.radio(
-                "Ernten Sie bei der Schwarzerle Stammholz oder Hackschnitzel?",
-                ["Stammholz", "Hackschnitzel"],
-                key="schwarzerle_ernte_art"
+            umtrieb_optionen = ["Langumtrieb", "Kurzumtrieb"]
+            beste_umtrieb, _ = beste_option_ermitteln(
+                umtrieb_optionen,
+                lambda opt: max_netto_fuer_schwarzerle_teilbaum(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
+                    etab_art=etablierungs_art, umtrieb_art=opt
+                )
             )
-            if schwarzerle_tmp == "Hackschnitzel":
-                verwertung_tmp = st.selectbox(
-                    "Welche Verwertung für Schwarzerle-Hackschnitzel streben Sie an?",
-                    ["Thermische Verwertung", "Mulch", "Pilzzucht", "Biofilter"],
-                    key="sel_verwertung_schwarzerle_hackschnitzel"
+            umtrieb_tmp = st.radio(
+                "Welche Umtriebszeit wählen Sie bei der Schwarzerle?",
+                umtrieb_optionen,
+                index=0 if schwarzerle_umtrieb != "Kurzumtrieb" else 1,
+                format_func=lambda opt: format_radio_option(opt, beste_umtrieb, True),
+                key="schwarzerle_umtrieb_art"
+            )
+
+            if umtrieb_tmp == "Langumtrieb":
+                erle_verw_opts = ["Mit Stammholz", "Nur Brenn-/Industrieholz"]
+                beste_erle_verw, _ = beste_option_ermitteln(
+                    erle_verw_opts,
+                    lambda opt: max_netto_fuer_schwarzerle_teilbaum(
+                        flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
+                        etab_art=etablierungs_art, umtrieb_art="Langumtrieb", verwertung=opt
+                    )
+                )
+                verwertung_tmp = opt_selectbox(
+                    "Welche Verwertung streben Sie im Langumtrieb an?",
+                    erle_verw_opts,
+                    key="sel_verwertung_schwarzerle_lang",
+                    aktiv=True,
+                    beste_opt=beste_erle_verw
                 )
             else:
-                verwertung_tmp = st.selectbox(
-                    "Welche Verwertung streben Sie bei Schwarzerle (Stammholz) an?",
-                    ["Wertholz", "Plattenwerkstoffe", "Thermische Verwertung"],
-                    key="sel_verwertung_schwarzerle_stammholz"
+                verwertung_tmp = opt_selectbox(
+                    "Welche Verwertung steht im Kurzumtrieb zur Verfügung?",
+                    ["Industrie-/Brennholz"],
+                    key="sel_verwertung_schwarzerle_kurz",
+                    aktiv=True,
+                    beste_opt="Industrie-/Brennholz"
                 )
 
         # C) Torfmoos
@@ -2730,13 +2835,7 @@ with tab1:
                 )
 
             if verwertung_tmp == "Thermische Verwertung" and ernteform_tmp != "Häckselgut":
-                if bewirtschaftung == "Schwarzerle":
-                    folge_tmp = st.selectbox(
-                        "Wie möchten Sie die Schwarzerle thermisch nutzen?",
-                        ["Direkte Verbrennung"],
-                        key="folge_thermisch_schwarzerle"
-                    )
-                elif bewirtschaftung == "Schilf":
+                if bewirtschaftung == "Schilf":
                     thermisch_schilf_optionen = ["Verbrennung", "Ethanol"]
                     if mahd_tmp != "Sommermahd":
                         thermisch_schilf_optionen.extend(["Briketts", "Pellets"])
@@ -2850,7 +2949,7 @@ with tab1:
 
         ohne_maschinenfrage = (
             (bewirtschaftung == "Schilf" and ernteform_tmp in ["Häckselgut", "Rundballen", "Quaderballen", "Loses Langgut"])
-            or bewirtschaftung in ["Rohrkolben", "Rohrglanzgras"]
+            or bewirtschaftung in ["Rohrkolben", "Rohrglanzgras", "Schwarzerle"]
         )
 
         ist_tierhaltung = (
@@ -2877,6 +2976,7 @@ with tab1:
 
         hat_transport_gut = (
             not keine_ernte_und_kein_transport
+            and not ist_erle
             and (
                 ist_rohrkolben
                 or ist_rgg
@@ -2903,7 +3003,7 @@ with tab1:
         )
 
         hat_lager_option = (
-            bewirtschaftung not in ["Photo-Voltaik", "Tierhaltung"]
+            bewirtschaftung not in ["Photo-Voltaik", "Tierhaltung", "Schwarzerle"]
             and not ist_tierhaltung
             and (ist_rohrkolben or ist_rgg or ernteform_tmp not in ["Bunde", "Loses Langgut"])
         )
@@ -3142,7 +3242,7 @@ with tab1:
 
         st.session_state.moor_mahd_zeitpunkt_val = mahd_tmp
         st.session_state.moor_ernteform_val = ernteform_tmp
-        st.session_state.moor_schwarzerle_ernte_val = schwarzerle_tmp
+        st.session_state.moor_schwarzerle_umtrieb_val = umtrieb_tmp
         st.session_state.moor_verwertung_val = verwertung_tmp
         st.session_state.moor_folge_val = folge_tmp
         st.session_state.moor_unter_folge_val = unter_folge_tmp
@@ -3158,7 +3258,7 @@ with tab1:
 
         mahd_zeitpunkt = mahd_tmp
         ernteform_biomasse = ernteform_tmp
-        schwarzerle_ernte = schwarzerle_tmp
+        schwarzerle_umtrieb = umtrieb_tmp
         verwertung = verwertung_tmp
         folge_auswahl = folge_tmp
         unter_folge_auswahl = unter_folge_tmp
@@ -3185,7 +3285,37 @@ with tab1:
 
     kauf_annuitaet_jahr = kaufkosten_gesamt / 10.0
 
-    if bewirtschaftung == "Rohrglanzgras":
+    if bewirtschaftung == "Schwarzerle":
+        erle_daten = berechne_schwarzerle_kosten_und_erloes(
+            flaechen_groesse=flaechen_groesse,
+            bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
+            etablierungs_art=etablierungs_art,
+            umtrieb_art=schwarzerle_umtrieb or "Langumtrieb",
+            verwertung=verwertung or "Mit Stammholz",
+            kaufkosten_gesamt=kaufkosten_gesamt
+        )
+        kosten_bauer_jahr = (
+            flaechen_groesse * (
+                erle_daten["etablierung"]
+                + erle_daten["eingriff"]
+                + erle_daten["ernte"]
+                + erle_daten["laufend"]
+            )
+            + kauf_annuitaet_jahr
+        )
+        kosten_volk_jahr = (
+            flaechen_groesse * 850.0
+            + flaechen_groesse * (
+                erle_daten["etablierung"]
+                + erle_daten["eingriff"]
+                + erle_daten["laufend"]
+            )
+            + kauf_annuitaet_jahr
+        )
+        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + erle_daten["erloes_ha"])
+        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
+
+    elif bewirtschaftung == "Rohrglanzgras":
         rgg_daten = berechne_rohrglanzgras_kosten_und_erloes(
             flaechen_groesse=flaechen_groesse,
             bisherige_ertraege_pro_ha=bisherige_ertraege_pro_ha,
@@ -3570,7 +3700,7 @@ with tab1:
 
         nutzung_erloes_pro_ha_jahr = {
             "Rohrglanzgras": 950.0,
-            "Schwarzerle": 1100.0,
+            "Schwarzerle": 232.0,
             "Nasswiese": 750.0,
             "Schilf": 1050.0,
             "Rohrkolben": 1150.0,
