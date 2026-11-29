@@ -21,56 +21,41 @@ def berechne_tierhaltung_kosten_und_erloes(
     kaufkosten_gesamt=0.0
 ):
     """
-    Berechnet Kosten (bereitstellung + tier_kosten) und Brutto-Erlöse pro ha und Jahr
-    für Tierhaltung (Wasserbüffel, Robustrinder, Wildgatter) unter 'Eigene Flächen (Weide)'
-    und 'Vertragsnaturschutz' (Werte exakt laut Tabelle).
+    Berechnet Kosten (bereitstellung + tier_kosten) und Erlöse (erloes_ha) pro ha und Jahr
+    exakt nach den Werten aus der Tabelle (Markterlös vs. Vertragsnaturschutz).
     """
     hs = "Vollweide" if haltung_system in ["Vollweidesystem", "Vollweide"] else "Teilweide"
     pz = produktionsziel if produktionsziel in ["Fleisch", "Zucht"] else "Fleisch"
     ta = tier_art if tier_art in ["Wasserbüffel", "Robustrinder", "Wildgatter"] else "Wasserbüffel"
+    if ta == "Wildgatter":
+        hs = "Vollweide"
 
-    # 1) Vertragsnaturschutz (Werte exakt aus der Tabelle: 547,50 € Bereitstellung + Tierkosten)
-    if vermarktung_art == "Vertragsnaturschutz":
-        vns_tabelle = {
-            ("Wasserbüffel", "Vollweide", "Fleisch"): (547.50, 1507.00, 1700.00),
-            ("Wasserbüffel", "Vollweide", "Zucht"):   (547.50, 1128.00, 1240.00),
-            ("Wasserbüffel", "Teilweide", "Fleisch"): (547.50, 1981.00, 2050.00),
-            ("Wasserbüffel", "Teilweide", "Zucht"):   (547.50, 1551.00, 1520.00),
-            ("Robustrinder", "Vollweide", "Fleisch"): (547.50, 1437.00, 1596.50),
-            ("Robustrinder", "Vollweide", "Zucht"):   (547.50, 1078.00, 1160.00),
-            ("Robustrinder", "Teilweide", "Fleisch"): (547.50, 1871.00, 1920.00),
-            ("Robustrinder", "Teilweide", "Zucht"):   (547.50, 1466.00, 1420.00),
-            ("Wildgatter",   "Vollweide", "Fleisch"): (547.50, 1862.50, 1400.00),
-            ("Wildgatter",   "Vollweide", "Zucht"):   (547.50, 1532.50, 1070.00),
-        }
-        # Fallback für Wildgatter falls Teilweide übergeben wird
-        key = (ta, "Vollweide" if ta == "Wildgatter" else hs, pz)
-        bereitstellung, tier_kosten, erloes_ha = vns_tabelle.get(key, (547.50, 1507.00, 1700.00))
-        return {
-            "bereitstellung": bereitstellung,
-            "tier_kosten": tier_kosten,
-            "erloes_ha": erloes_ha
-        }
-
-    # 2) Eigene Flächen (Weide) / Wildgatter ohne Vertragsnaturschutz (Markterlöse ohne VNS-Zuschlag)
-    eigene_tabelle = {
-        ("Wasserbüffel", "Vollweide", "Fleisch"): (547.50, 1507.00, 1250.00),
-        ("Wasserbüffel", "Vollweide", "Zucht"):   (547.50, 1128.00, 790.00),
-        ("Wasserbüffel", "Teilweide", "Fleisch"): (547.50, 1981.00, 1450.00),
-        ("Wasserbüffel", "Teilweide", "Zucht"):   (547.50, 1551.00, 920.00),
-        ("Robustrinder", "Vollweide", "Fleisch"): (547.50, 1437.00, 1146.50),
-        ("Robustrinder", "Vollweide", "Zucht"):   (547.50, 1078.00, 710.00),
-        ("Robustrinder", "Teilweide", "Fleisch"): (547.50, 1871.00, 1320.00),
-        ("Robustrinder", "Teilweide", "Zucht"):   (547.50, 1466.00, 820.00),
-        ("Wildgatter",   "Vollweide", "Fleisch"): (547.50, 1862.50, 950.00),
-        ("Wildgatter",   "Vollweide", "Zucht"):   (547.50, 1532.50, 620.00),
+    # Tabelle aus dem Bild:
+    # (tier_art, weidesystem, produktionsziel): (bereitstellung, tier_kosten, markterloes, gesamt_brutto_erloes_vns)
+    tabellen_werte = {
+        ("Wasserbüffel", "Vollweide", "Fleisch"): (547.50, 1507.00, 1250.00, 1700.00),
+        ("Wasserbüffel", "Vollweide", "Zucht"):   (547.50, 1128.00,  790.00, 1240.00),
+        ("Wasserbüffel", "Teilweide", "Fleisch"): (547.50, 1981.00, 1450.00, 2050.00),
+        ("Wasserbüffel", "Teilweide", "Zucht"):   (547.50, 1551.00,  920.00, 1520.00),
+        ("Robustrinder", "Vollweide", "Fleisch"): (547.50, 1437.00, 1146.50, 1596.50),
+        ("Robustrinder", "Vollweide", "Zucht"):   (547.50, 1078.00,  710.00, 1160.00),
+        ("Robustrinder", "Teilweide", "Fleisch"): (547.50, 1871.00, 1320.00, 1920.00),
+        ("Robustrinder", "Teilweide", "Zucht"):   (547.50, 1466.00,  820.00, 1420.00),
+        ("Wildgatter",   "Vollweide", "Fleisch"): (547.50, 1862.50,  950.00, 1400.00),
+        ("Wildgatter",   "Vollweide", "Zucht"):   (547.50, 1532.50,  620.00, 1070.00),
     }
-    key = (ta, "Vollweide" if ta == "Wildgatter" else hs, pz)
-    bereitstellung, tier_kosten, erloes_ha = eigene_tabelle.get(key, (547.50, 1507.00, 1250.00))
+
+    bereitstellung, tier_kosten, markterloes, vns_erloes = tabellen_werte.get(
+        (ta, hs, pz), (547.50, 1507.00, 1250.00, 1700.00)
+    )
+
+    ist_vns = (vermarktung_art == "Vertragsnaturschutz")
+    erloes_ha = vns_erloes if ist_vns else markterloes
+
     return {
         "bereitstellung": bereitstellung,
         "tier_kosten": tier_kosten,
-        "erloes_ha": erloes_ha
+        "erloes_ha": erloes_ha,
     }
 
 
@@ -489,39 +474,36 @@ with tab1:
             )
 
             if verwertung_tmp == "Tierhaltung":
-                tier_vermarktung_art_tmp = st.selectbox(
-                    "Wie erfolgt die Flächen- bzw. Weidenutzung?",
-                    ["Eigene Flächen (Weide)", "Vertragsnaturschutz"],
-                    key="nasswiese_tier_vermarktung_form"
+                # Auf gleicher Ebene: Wasserbüffel, Robustrinder, Wildgatter und Vertragsnaturschutz
+                auswahl_ebene1 = st.radio(
+                    "Welche Tier- bzw. Haltungsoption möchten Sie wählen?",
+                    ["Wasserbüffel", "Robustrinder", "Wildgatter", "Vertragsnaturschutz"],
+                    key="nasswiese_tier_ebene1"
                 )
 
-                # Auf dieser Ebene sind Wasserbüffel, Robustrinder und Wildgatter als Option verfügbar
-                tier_art_tmp = st.radio(
-                    "Welche Tier- bzw. Haltungsart möchten Sie wählen?",
-                    ["Wasserbüffel", "Robustrinder", "Wildgatter"],
-                    key="nasswiese_tierart"
-                )
-
-                if tier_art_tmp == "Wildgatter":
-                    tier_haltung_tmp = st.selectbox(
-                        "Welches Weide- bzw. Haltungssystem wird eingesetzt?",
-                        ["Vollweidesystem"],
-                        key="nasswiese_tierhaltung_system_wildgatter"
+                if auswahl_ebene1 == "Vertragsnaturschutz":
+                    tier_vermarktung_art_tmp = "Vertragsnaturschutz"
+                    tier_art_tmp = st.radio(
+                        "Mit welchen Tieren möchten Sie den Vertragsnaturschutz durchführen?",
+                        ["Wasserbüffel", "Robustrinder", "Wildgatter"],
+                        key="nasswiese_vns_tierart"
                     )
                 else:
-                    hs_opts = tierhaltung_haltungssysteme_fuer(tier_art_tmp)
-                    tier_haltung_tmp = st.selectbox(
-                        "Welches Weide- bzw. Haltungssystem wird eingesetzt?",
-                        hs_opts,
-                        key="nasswiese_tierhaltung_system_tiere"
-                    )
+                    tier_vermarktung_art_tmp = "Eigene Flächen (Weide)"
+                    tier_art_tmp = auswahl_ebene1
 
+                hs_opts = tierhaltung_haltungssysteme_fuer(tier_art_tmp)
+                tier_haltung_tmp = st.selectbox(
+                    "Welches Weide- bzw. Haltungssystem wird eingesetzt?",
+                    hs_opts,
+                    key=f"nasswiese_tierhaltung_system_{tier_vermarktung_art_tmp}_{tier_art_tmp}"
+                )
                 tier_produktionsziel_tmp = st.radio(
                     "Welches Produktionsziel verfolgen Sie?",
                     ["Fleisch", "Zucht"],
-                    key="nasswiese_tier_produktionsziel"
+                    key=f"nasswiese_tier_produktionsziel_{tier_vermarktung_art_tmp}"
                 )
-                folge_tmp = f"{tier_art_tmp} – {tier_vermarktung_art_tmp} – {tier_haltung_tmp} – {tier_produktionsziel_tmp}"
+                folge_tmp = f"{tier_vermarktung_art_tmp} – {tier_art_tmp} – {tier_haltung_tmp} – {tier_produktionsziel_tmp}"
 
             elif verwertung_tmp == "Landwirtschaftliche Nutzung":
                 folge_tmp = st.selectbox(
@@ -565,63 +547,62 @@ with tab1:
         elif bewirtschaftung == "Tierhaltung":
             verwertung_tmp = "Tierhaltung"
 
-            va_opts = ["Eigene Flächen (Weide)", "Vertragsnaturschutz"]
-            beste_va, _ = beste_option_ermitteln(
-                va_opts,
-                lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+            ebene1_opts = ["Wasserbüffel", "Robustrinder", "Wildgatter", "Vertragsnaturschutz"]
+
+            def _score_ebene1(opt):
+                if opt == "Vertragsnaturschutz":
+                    return max_netto_fuer_tierhaltung_teilbaum(
+                        flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
+                        vermarktung_art="Vertragsnaturschutz"
+                    )
+                return max_netto_fuer_tierhaltung_teilbaum(
                     flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
-                    vermarktung_art=opt
+                    tier_art=opt, vermarktung_art="Eigene Flächen (Weide)"
                 )
-            )
-            tier_vermarktung_art_tmp = opt_selectbox(
-                "Wie möchten Sie die Flächen- und Weidenutzung gestalten?",
-                va_opts,
-                key="tierhaltung_vermarktung_art_direkt",
-                aktiv=True,
-                beste_opt=beste_va
+
+            beste_e1, _ = beste_option_ermitteln(ebene1_opts, _score_ebene1)
+            auswahl_ebene1 = st.radio(
+                "Welche Tier- bzw. Haltungsoption möchten Sie wählen?",
+                ebene1_opts,
+                format_func=lambda opt: format_radio_option(opt, beste_e1, True),
+                key="tierhaltung_ebene1_direkt"
             )
 
-            # Nach Wahl von Vertragsnaturschutz (oder Eigene Flächen) wird als nächster Schritt abgefragt,
-            # welche Tiere bzw. Haltungsart (Wasserbüffel, Robustrinder, Wildgatter) gehalten werden.
-            tier_art_opts = ["Wasserbüffel", "Robustrinder", "Wildgatter"]
-            beste_ta, _ = beste_option_ermitteln(
-                tier_art_opts,
-                lambda opt: max_netto_fuer_tierhaltung_teilbaum(
-                    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
-                    tier_art=opt, vermarktung_art=tier_vermarktung_art_tmp
-                )
-            )
-            tier_art_tmp = st.radio(
-                "Welche Tier- bzw. Haltungsart möchten Sie wählen?",
-                tier_art_opts,
-                format_func=lambda opt: format_radio_option(opt, beste_ta, True),
-                key="tierhaltung_art_direkt"
-            )
-
-            if tier_art_tmp == "Wildgatter":
-                tier_haltung_tmp = opt_selectbox(
-                    "Welches Weidesystem soll eingesetzt werden?",
-                    ["Vollweidesystem"],
-                    key="tierhaltung_system_direkt_Wildgatter",
-                    aktiv=True,
-                    beste_opt="Vollweidesystem"
-                )
-            else:
-                hs_opts = tierhaltung_haltungssysteme_fuer(tier_art_tmp)
-                beste_hs, _ = beste_option_ermitteln(
-                    hs_opts,
+            if auswahl_ebene1 == "Vertragsnaturschutz":
+                tier_vermarktung_art_tmp = "Vertragsnaturschutz"
+                vns_tier_opts = ["Wasserbüffel", "Robustrinder", "Wildgatter"]
+                beste_vns_ta, _ = beste_option_ermitteln(
+                    vns_tier_opts,
                     lambda opt: max_netto_fuer_tierhaltung_teilbaum(
                         flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
-                        tier_art=tier_art_tmp, vermarktung_art=tier_vermarktung_art_tmp, haltung_system=opt
+                        tier_art=opt, vermarktung_art="Vertragsnaturschutz"
                     )
                 )
-                tier_haltung_tmp = opt_selectbox(
-                    "Welches Weidesystem soll eingesetzt werden?",
-                    hs_opts,
-                    key="tierhaltung_system_direkt_Tiere",
-                    aktiv=True,
-                    beste_opt=beste_hs
+                tier_art_tmp = st.radio(
+                    "Mit welchen Tieren möchten Sie den Vertragsnaturschutz durchführen?",
+                    vns_tier_opts,
+                    format_func=lambda opt: format_radio_option(opt, beste_vns_ta, True),
+                    key="tierhaltung_vns_tierart_direkt"
                 )
+            else:
+                tier_vermarktung_art_tmp = "Eigene Flächen (Weide)"
+                tier_art_tmp = auswahl_ebene1
+
+            hs_opts = tierhaltung_haltungssysteme_fuer(tier_art_tmp)
+            beste_hs, _ = beste_option_ermitteln(
+                hs_opts,
+                lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt,
+                    tier_art=tier_art_tmp, vermarktung_art=tier_vermarktung_art_tmp, haltung_system=opt
+                )
+            )
+            tier_haltung_tmp = opt_selectbox(
+                "Welches Weidesystem soll eingesetzt werden?",
+                hs_opts,
+                key=f"tierhaltung_system_direkt_{tier_vermarktung_art_tmp}_{tier_art_tmp}",
+                aktiv=True,
+                beste_opt=beste_hs
+            )
 
             pz_opts = ["Fleisch", "Zucht"]
             beste_pz, _ = beste_option_ermitteln(
@@ -636,9 +617,9 @@ with tab1:
                 "Welches Produktionsziel verfolgen Sie?",
                 pz_opts,
                 format_func=lambda opt: format_radio_option(opt, beste_pz, True),
-                key="tierhaltung_produktionsziel_direkt"
+                key=f"tierhaltung_produktionsziel_direkt_{tier_vermarktung_art_tmp}"
             )
-            folge_tmp = f"{tier_art_tmp} – {tier_vermarktung_art_tmp} – {tier_haltung_tmp} – {tier_produktionsziel_tmp}"
+            folge_tmp = f"{tier_vermarktung_art_tmp} – {tier_art_tmp} – {tier_haltung_tmp} – {tier_produktionsziel_tmp}"
 
         # Allgemeine Folgeabfragen (nur wenn bei Ballen nicht schon eine Weiterverarbeitung gewählt wurde)
         if not ballen_endprodukt_gewuenscht:
