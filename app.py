@@ -62,25 +62,116 @@ def opt_selectbox(label, options, key, aktiv, beste_opt=None, index=None, format
 
 # ==========================================
 # WASSERSTAND-BEREICHE & RICHTWERTE
-# (Zeichnung + recherchierte Ergänzungen)
 # ==========================================
 WASSERSTAND_BEREICHE = {
-    "Konventionelles Grünland / Acker": (-100, -50),   # Zeichnung: Acker, konventionelles Grünland (-100 bis -50 cm)
-    "Tierhaltung": (-90, -30),                        # Zeichnung: extensive Beweidung (-90 bis -30 cm)
-    "Nasswiese": (-80, -10),                          # Zeichnung: naturschutzgerechtes Grünland (-80 bis -10 cm)
-    "Rohrglanzgras": (-70, -10),                      # Zeichnung: Rohrglanzgras (-70 bis -10 cm)
-    "Schwarzerle": (-50, 10),                         # Zeichnung: Erle (-50 bis +10 cm)
-    "Schilf": (-30, 20),                              # Zeichnung: Schilf (-30 bis +20 cm)
-    "Torfmoos": (-10, 0),                             # Zeichnung: Torfmoos (-10 bis 0 cm)
-    "Seggen": (-20, 15),                              # Recherche (Großseggenried / Moorwissen): -20 bis +15 cm
-    "Rohrkolben": (0, 40),                            # Recherche (Typha / Moorwissen): 0 bis +40 cm
-    "Paludi-PV": (-20, 0),                            # Recherche (Moor-PV): -20 bis 0 cm
+    "Konventionelles Grünland / Acker": (-100, -50),
+    "Tierhaltung": (-90, -30),
+    "Nasswiese": (-80, -10),
+    "Rohrglanzgras": (-70, -10),
+    "Schwarzerle": (-50, 10),
+    "Schilf": (-30, 20),
+    "Torfmoos": (-10, 0),
+    "Seggen": (-20, 15),
+    "Rohrkolben": (0, 40),
+    "Paludi-PV": (-20, 0),
 }
 
 
 def wasserstand_mittelwert(bewirtschaftung):
     w_min, w_max = WASSERSTAND_BEREICHE.get(bewirtschaftung, (-20, 0))
     return int(round((w_min + w_max) / 2))
+
+
+def render_wasserstand_pegel_skala(bewirtschaftung, w_min, w_max):
+    # Gesamtskala von -100 cm (unten) bis +50 cm (oben), 0 cm = Geländeoberkante
+    skala_min = -100
+    skala_max = 50
+    gesamt_spanne = skala_max - skala_min  # 150 cm
+
+    # Prozentuale Positionen von oben (0% = +50 cm, 100% = -100 cm)
+    null_linie_top = ((skala_max - 0) / gesamt_spanne) * 100.0
+    bereich_top = ((skala_max - w_max) / gesamt_spanne) * 100.0
+    bereich_height = max(2.5, ((w_max - w_min) / gesamt_spanne) * 100.0)
+
+    # Ticks für die Pegellatte (+40 bis -100 in 10er-Schritten)
+    ticks_html = ""
+    for val in range(40, -101, -10):
+        top_pct = ((skala_max - val) / gesamt_spanne) * 100.0
+        ist_null = val == 0
+        ist_positiv = val > 0
+        farbe = "#111827" if (ist_positiv or ist_null) else "#dc2626"
+        schrift = "700" if ist_null else "600"
+        label_txt = "0 cm (Flur)" if ist_null else f"{val:+d} cm"
+        strich_w = "18px" if ist_null else "11px"
+        ticks_html += f"""
+        <div style="position:absolute; top:{top_pct:.2f}%; left:0; right:0; transform:translateY(-50%); display:flex; align-items:center;">
+            <div style="width:{strich_w}; height:2px; background:{farbe};"></div>
+            <span style="margin-left:6px; font-size:0.74rem; font-weight:{schrift}; color:{farbe}; white-space:nowrap;">{label_txt}</span>
+        </div>
+        """
+
+    html = f"""
+    <div style="background:#eff6ff; border:1.5px solid #93c5fd; border-radius:12px; padding:14px 18px; margin:8px 0 14px 0;">
+        <div style="font-weight:700; color:#1e3a8a; font-size:0.98rem; margin-bottom:2px;">
+            💧 Zulässiger Wasserstand für „{bewirtschaftung}“: {w_min:+d} cm bis {w_max:+d} cm
+        </div>
+        <div style="font-size:0.84rem; color:#1e40af; margin-bottom:12px;">
+            Hinweis: In diesem Bereich darf der Wasserstand relativ zur Geländeoberkante (0 cm) liegen.
+        </div>
+
+        <div style="display:flex; align-items:stretch; gap:18px; max-width:520px;">
+            <!-- Linke Seite: Pfeile über / unter Flur -->
+            <div style="width:95px; height:250px; position:relative; display:flex; flex-direction:column; justify-content:space-between; align-items:center; font-size:0.78rem; font-weight:700;">
+                <div style="height:{null_linie_top:.2f}%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#111827;">
+                    <div style="font-size:1.35rem; line-height:1;">⬆</div>
+                    <div>über Flur</div>
+                </div>
+                <div style="height:{100.0 - null_linie_top:.2f}%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#dc2626;">
+                    <div style="font-size:1.35rem; line-height:1;">⬇</div>
+                    <div>unter Flur</div>
+                </div>
+            </div>
+
+            <!-- Mitte & Rechts: Pegellatte + blau hinterlegter zulässiger Bereich -->
+            <div style="flex:1; height:250px; position:relative; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden;">
+                <!-- Hellblauer Grundwasser-Hintergrund unterhalb 0 cm -->
+                <div style="position:absolute; top:{null_linie_top:.2f}%; bottom:0; left:0; right:0; background:#e0f2fe;"></div>
+
+                <!-- Blau hinterlegter zulässiger Wasserstandsbereich -->
+                <div style="position:absolute; top:{bereich_top:.2f}%; height:{bereich_height:.2f}%; left:0; right:0; background:rgba(37, 99, 235, 0.32); border-top:2px solid #1d4ed8; border-bottom:2px solid #1d4ed8; display:flex; align-items:center; justify-content:flex-end; padding-right:12px;">
+                    <span style="background:#1d4ed8; color:#ffffff; font-size:0.78rem; font-weight:700; padding:3px 9px; border-radius:999px; box-shadow:0 1px 2px rgba(0,0,0,0.15);">
+                        {w_min:+d} bis {w_max:+d} cm
+                    </span>
+                </div>
+
+                <!-- 0-cm-Geländeoberkante (Nulllinie) -->
+                <div style="position:absolute; top:{null_linie_top:.2f}%; left:0; right:0; border-top:2px dashed #dc2626; z-index:2;"></div>
+
+                <!-- Pegellatte links -->
+                <div style="position:absolute; top:0; bottom:0; left:10px; width:10px; border-left:1px solid #94a3b8; border-right:1px solid #94a3b8;
+                    background: repeating-linear-gradient(
+                        to bottom,
+                        #111827 0px, #111827 8px,
+                        #ffffff 8px, #ffffff 16px
+                    ); opacity:0.85;">
+                </div>
+                <div style="position:absolute; top:{null_linie_top:.2f}%; bottom:0; left:10px; width:10px; border-left:1px solid #94a3b8; border-right:1px solid #94a3b8;
+                    background: repeating-linear-gradient(
+                        to bottom,
+                        #dc2626 0px, #dc2626 8px,
+                        #ffffff 8px, #ffffff 16px
+                    );">
+                </div>
+
+                <!-- Skalenbeschriftung -->
+                <div style="position:absolute; top:0; bottom:0; left:20px; right:0; z-index:3;">
+                    {ticks_html}
+                </div>
+            </div>
+        </div>
+    </div>
+    """
+    st.markdown(html, unsafe_allow_html=True)
 
 
 def bewirtschaftung_optionen_fuer_moortyp(moor_typ):
@@ -2346,7 +2437,7 @@ with tab1:
         ]
         if st.session_state.moor_step == 2:
             info_teile.append(f"**Bewirtschaftung:** {bewirtschaftung}")
-            info_teile.append(f"**Wasserstand:** {wasserstand_cm:+d} cm (Spanne: {w_min_akt:+d} bis {w_max_akt:+d} cm)")
+            info_teile.append(f"**Wasserstandsspanne:** {w_min_akt:+d} bis {w_max_akt:+d} cm")
         st.info("📌 **Aktuelle Auswahl:** " + "  |  ".join(info_teile))
 
     if st.session_state.moor_step == 0:
@@ -2445,30 +2536,10 @@ with tab1:
             key=f"input_bewirtschaftung_{moor_typ}",
         )
 
-        # Wasserstand-Auswahl direkt zur Bewirtschaftungsart
+        # Blau hinterlegte Wasserstands-Skala (rein informativ, Mittelwert im Hintergrund)
         w_min_sel, w_max_sel = WASSERSTAND_BEREICHE.get(bew_tmp, (-20, 0))
-        w_mittel_sel = wasserstand_mittelwert(bew_tmp)
-        st.markdown(f"**Wasserstand für „{bew_tmp}“ (Spanne: {w_min_sel:+d} cm bis {w_max_sel:+d} cm)**")
-        ws_modus = st.radio(
-            "Wie möchten Sie den Wasserstand festlegen?",
-            ["Wert innerhalb der Spanne anklicken / einstellen", "Weiß ich nicht"],
-            key=f"ws_modus_{bew_tmp}",
-        )
-        if ws_modus == "Weiß ich nicht":
-            wasserstand_tmp = w_mittel_sel
-        else:
-            spanne_werte = list(range(w_min_sel, w_max_sel + 1, 5))
-            if w_mittel_sel not in spanne_werte:
-                spanne_werte.append(w_mittel_sel)
-                spanne_werte = sorted(set(spanne_werte))
-            default_ws = wasserstand_cm if wasserstand_cm in spanne_werte else w_mittel_sel
-            wasserstand_tmp = st.select_slider(
-                "Gewünschten Wasserstand in der Spanne (cm) anklicken:",
-                options=spanne_werte,
-                value=default_ws,
-                format_func=lambda x: f"{x:+d} cm",
-                key=f"ws_slider_{bew_tmp}",
-            )
+        wasserstand_tmp = wasserstand_mittelwert(bew_tmp)
+        render_wasserstand_pegel_skala(bew_tmp, w_min_sel, w_max_sel)
 
         etab_tmp = etablierungs_art
         etab_detail_tmp = etablierungs_detail
