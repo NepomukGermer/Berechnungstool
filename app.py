@@ -2538,7 +2538,7 @@ with tab1:
         transport_gewuenscht, transport_bekannt, transport_km = transport_gewuenscht_tmp, transport_bekannt_tmp, transport_km_tmp
         lagerung_geplant, lagerung_art = lagerung_geplant_tmp, lagerung_art_tmp
 
-    moor_basis_co2 = {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 22.0}[moor_typ]
+    moor_basis_co2 = {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 26.0}[moor_typ]
     vorher_aufschlag = 1.15 if vorher_nutzung == "Ackerland" else 1.0
     co2_minderung_moor = flaechen_groesse * moor_basis_co2 * vorher_aufschlag
     kauf_annuitaet_jahr = kaufkosten_gesamt / 50.0
