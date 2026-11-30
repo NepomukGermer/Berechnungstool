@@ -2253,14 +2253,14 @@ def berechne_kultur_co2_und_vermeidungskosten(
         "vermeidung_bauer_eur_t": round(vk_bauer_t, 2),
         "vermeidung_volk_eur_t": round(vk_volk_t, 2),}
     with st.expander("🌍 CO₂-Minderung & Vermeidungskosten pro Kultur (Detail-Matrix)", expanded=False):
-    b42_flaeche = float(st.session_state.get("moor_flaeche_val", 10.0))
-    b42_ertrag = float(st.session_state.get("moor_ertrag_val", 800.0))
-    b42_kauf = float(st.session_state.get("moor_kaufkosten_val", 0.0))
-    b42_land = st.session_state.get("moor_bundesland_val", "Schleswig-Holstein")
-    b42_mtyp = st.session_state.get("moor_typ_val", "Hochmoor")
-    b42_vor = st.session_state.get("moor_vorher_val", "Grünland")
-    b42_df_basis = erstelle_gesamtexport_df(b42_flaeche, b42_ertrag, b42_kauf, b42_land).copy()
-    b42_zeilen = []
+        b42_flaeche = float(st.session_state.get("moor_flaeche_val", 10.0))
+        b42_ertrag = float(st.session_state.get("moor_ertrag_val", 800.0))
+        b42_kauf = float(st.session_state.get("moor_kaufkosten_val", 0.0))
+        b42_land = st.session_state.get("moor_bundesland_val", "Schleswig-Holstein")
+        b42_mtyp = st.session_state.get("moor_typ_val", "Hochmoor")
+        b42_vor = st.session_state.get("moor_vorher_val", "Grünland")
+        b42_df_basis = erstelle_gesamtexport_df(b42_flaeche, b42_ertrag, b42_kauf, b42_land).copy()
+        b42_zeilen = []
     for _, r42 in b42_df_basis.iterrows():
         k_raw = str(r42["Kultur"]).split(" ")[0].replace("Paludi-PV", "Paludi-PV")
         if str(r42["Bereich"]) == "Paludi-PV":
