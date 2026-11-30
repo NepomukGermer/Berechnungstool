@@ -2251,8 +2251,8 @@ def berechne_kultur_co2_und_vermeidungskosten(
     return {
         "co2_t_a": round(co2_gesamt_t, 2),
         "vermeidung_bauer_eur_t": round(vk_bauer_t, 2),
-        "vermeidung_volk_eur_t": round(vk_volk_t, 2),
-    }with st.expander("🌍 CO₂-Minderung & Vermeidungskosten pro Kultur (Detail-Matrix)", expanded=False):
+        "vermeidung_volk_eur_t": round(vk_volk_t, 2),}
+    with st.expander("🌍 CO₂-Minderung & Vermeidungskosten pro Kultur (Detail-Matrix)", expanded=False):
     b42_flaeche = float(st.session_state.get("moor_flaeche_val", 10.0))
     b42_ertrag = float(st.session_state.get("moor_ertrag_val", 800.0))
     b42_kauf = float(st.session_state.get("moor_kaufkosten_val", 0.0))
