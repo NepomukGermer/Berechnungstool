@@ -2448,15 +2448,14 @@ with tab1:
         # Wasserstand-Auswahl direkt zur Bewirtschaftungsart
         w_min_sel, w_max_sel = WASSERSTAND_BEREICHE.get(bew_tmp, (-20, 0))
         w_mittel_sel = wasserstand_mittelwert(bew_tmp)
-        st.markdown(f"**Wasserstand für „{bew_tmp}“ (Spanne: {w_min_sel:+d} cm bis {w_max_sel:+d} cm, Mittelwert: {w_mittel_sel:+d} cm)**")
+        st.markdown(f"**Wasserstand für „{bew_tmp}“ (Spanne: {w_min_sel:+d} cm bis {w_max_sel:+d} cm)**")
         ws_modus = st.radio(
             "Wie möchten Sie den Wasserstand festlegen?",
-            ["Wert innerhalb der Spanne anklicken / einstellen", "Weiß ich nicht (Mittelwert verwenden)"],
+            ["Wert innerhalb der Spanne anklicken / einstellen", "Weiß ich nicht"],
             key=f"ws_modus_{bew_tmp}",
         )
-        if ws_modus == "Weiß ich nicht (Mittelwert verwenden)":
+        if ws_modus == "Weiß ich nicht":
             wasserstand_tmp = w_mittel_sel
-            st.info(f"ℹ️ **Weiß ich nicht gewählt:** Als Rechenwert wird der Mittelwert **{wasserstand_tmp:+d} cm** verwendet.")
         else:
             spanne_werte = list(range(w_min_sel, w_max_sel + 1, 5))
             if w_mittel_sel not in spanne_werte:
