@@ -2157,8 +2157,6 @@ with tab1:
             key="input_besitz",
         )
         kaufkosten_tmp = 0.0
-        vorbesitzer_ertrag_bekannt = False
-        ertrag_step1_tmp = float(bisherige_ertraege_pro_ha)
         kaufpreis_bundesland_map = {
             "Schleswig-Holstein": 26875.0,
             "Bayern": 60864.0,
@@ -2179,19 +2177,6 @@ with tab1:
             else:
                 richtwert_ha = kaufpreis_bundesland_map[bundesland_input]
                 kaufkosten_tmp = richtwert_ha * flaeche_input
-            vorbesitzer_ertrag_bekannt = st.checkbox(
-                "Kennen Sie die bisherigen Erträge pro ha und Jahr vom Vorbesitzer?",
-                value=st.session_state.get("moor_vorbesitzer_bekannt_val", False),
-                key="input_vorbesitzer_bekannt",
-            )
-            if vorbesitzer_ertrag_bekannt:
-                ertrag_step1_tmp = st.number_input(
-                    "Bisherige Erträge vom Vorbesitzer (€/ha):",
-                    min_value=0.0,
-                    value=float(bisherige_ertraege_pro_ha),
-                    step=50.0,
-                    key="input_vorbesitzer_ertrag_ha",
-                )
         vorher_input = st.selectbox(
             "Was war die Fläche vorher?",
             ["Ackerland", "Grünland"],
@@ -2205,9 +2190,6 @@ with tab1:
             st.session_state.moor_typ_val = moor_typ_input
             st.session_state.moor_besitz_val = besitz_input
             st.session_state.moor_kaufkosten_val = kaufkosten_tmp
-            st.session_state.moor_vorbesitzer_bekannt_val = vorbesitzer_ertrag_bekannt
-            if besitz_input == "Muss gekauft werden" and vorbesitzer_ertrag_bekannt:
-                st.session_state.moor_ertrag_val = ertrag_step1_tmp
             st.session_state.moor_vorher_val = vorher_input
             erlaubte_bew_neu = bewirtschaftung_optionen_fuer_moortyp(moor_typ_input)
             if st.session_state.get("moor_bewirtschaftung_val") not in erlaubte_bew_neu:
@@ -2814,7 +2796,7 @@ with tab1:
         erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + nw_daten["erloes_ha"])
         netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
 
-    kosten_pro_t_bauer = (kosten_bauer_jahr / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0
+    netto_pro_t_bauer = (netto_ertrag_moor / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0
     kosten_pro_t_volk = (kosten_volk_jahr / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0
 
     if st.session_state.moor_step == 2:
@@ -2825,7 +2807,7 @@ with tab1:
             st.metric(label="Gesamtkosten / Jahr (Bauer)", value=f"{kosten_bauer_jahr:,.2f} €")
             st.metric(label="Gesamtkosten / Jahr (Volkswirtschaft)", value=f"{kosten_volk_jahr:,.2f} €")
         with col2:
-            st.metric(label="Kosten pro Tonne CO₂ (Bauer)", value=f"{kosten_pro_t_bauer:,.2f} € / t CO₂")
+            st.metric(label="Netto-Erlös pro Tonne CO₂ (Bauer)", value=f"{netto_pro_t_bauer:,.2f} € / t CO₂")
             st.metric(label="Kosten pro Tonne CO₂ (Volkswirtschaft)", value=f"{kosten_pro_t_volk:,.2f} € / t CO₂")
             st.metric(label="Netto-Ertrag (Erlös - Kosten Bauer)", value=f"{netto_ertrag_moor:,.2f} €/Jahr")
         if bewirtschaftung == "Paludi-PV":
