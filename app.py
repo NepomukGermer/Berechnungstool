@@ -17,13 +17,13 @@ def get_theme_palette(dark: bool) -> dict:
     if dark:
         return {
             "app_bg": "#111317",
-            "text": "#f1f5f9",
-            "label_text": "#e2e8f0",
+            "text": "#f8fafc",
+            "label_text": "#f1f5f9",
             "muted": "#cbd5e1",
             "card_bg": "#1c212b",
             "card_bg_alt": "#151922",
-            "input_bg": "#242a36",
-            "border": "#334155",
+            "input_bg": "#262d3b",
+            "border": "#475569",
             "border_hover": "#60a5fa",
             "hero_bg": "linear-gradient(120deg, #064e3b 0%, #1e293b 55%, #1d4ed8 100%)",
             "hero_sub": "#e2e8f0",
@@ -33,7 +33,7 @@ def get_theme_palette(dark: bool) -> dict:
             "step_done_bg": "#172538",
             "step_done_border": "#60a5fa",
             "step_done_num": "#93c5fd",
-            "green_hint": "#86efac",
+            "green_hint": "#4ade80",
             "pegel_bg": "linear-gradient(180deg, #172236 0%, #1c212b 100%)",
             "pegel_border": "#475569",
             "pegel_title": "#bfdbfe",
@@ -108,7 +108,6 @@ def apply_custom_design(p: dict):
         [data-testid="stWidgetLabel"],
         [data-testid="stWidgetLabel"] p,
         [data-testid="stWidgetLabel"] label,
-        .stMarkdown,
         .stMarkdown p,
         .stMarkdown li,
         [data-testid="stRadio"] label p,
@@ -121,11 +120,36 @@ def apply_custom_design(p: dict):
             opacity: 1 !important;
         }}
 
-        [data-testid="stSelectbox"] > div > div,
+        [data-testid="stSelectbox"] div[data-baseweb="select"] > div,
         [data-testid="stNumberInput"] input {{
             background-color: {p["input_bg"]} !important;
             color: {p["text"]} !important;
             border-color: {p["border"]} !important;
+        }}
+        [data-testid="stSelectbox"] div[data-baseweb="select"] span,
+        [data-testid="stSelectbox"] div[data-baseweb="select"] div,
+        [data-testid="stSelectbox"] svg {{
+            color: {p["text"]} !important;
+            fill: {p["text"]} !important;
+            opacity: 1 !important;
+        }}
+        ul[data-baseweb="menu"],
+        ul[data-baseweb="menu"] li {{
+            background-color: {p["card_bg"]} !important;
+            color: {p["text"]} !important;
+        }}
+        ul[data-baseweb="menu"] li:hover {{
+            background-color: {p["input_bg"]} !important;
+        }}
+
+        .green-opt-hint {{
+            color: {p["green_hint"]} !important;
+            font-size: 0.86rem !important;
+            font-weight: 700 !important;
+            line-height: 1.3 !important;
+            margin-top: -0.5rem !important;
+            margin-bottom: 0.65rem !important;
+            opacity: 1 !important;
         }}
 
         div[data-testid="stButton"] > button[kind="secondary"] {{
@@ -205,17 +229,17 @@ def apply_custom_design(p: dict):
         }}
 
         div[data-testid="stMetric"] {{
-            background: {p["card_bg"]};
-            border: 1.5px solid {p["border"]};
+            background: {p["card_bg"]} !important;
+            border: 1.5px solid {p["border"]} !important;
             border-radius: 14px;
             padding: 15px 18px;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
             transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
         }}
         div[data-testid="stMetric"]:hover {{
             transform: translateY(-2px);
-            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
-            border-color: {p["border_hover"]};
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+            border-color: {p["border_hover"]} !important;
         }}
         div[data-testid="stMetric"] [data-testid="stMetricLabel"],
         div[data-testid="stMetric"] [data-testid="stMetricLabel"] p {{
@@ -224,14 +248,18 @@ def apply_custom_design(p: dict):
             font-weight: 600 !important;
             opacity: 1 !important;
         }}
-        div[data-testid="stMetric"] [data-testid="stMetricValue"] {{
-            color: #ffffff !important;
+        div[data-testid="stMetric"] [data-testid="stMetricValue"],
+        div[data-testid="stMetric"] [data-testid="stMetricValue"] div {{
+            color: {p["text"]} !important;
             font-size: 1.55rem !important;
             font-weight: 800 !important;
+            opacity: 1 !important;
         }}
-        div[data-testid="stMetric"] [data-testid="stMetricDelta"] {{
+        div[data-testid="stMetric"] [data-testid="stMetricDelta"],
+        div[data-testid="stMetric"] [data-testid="stMetricDelta"] div {{
             color: {p["green_hint"]} !important;
-            font-weight: 600 !important;
+            font-weight: 700 !important;
+            opacity: 1 !important;
         }}
 
         .hover-img-card {{
@@ -425,7 +453,7 @@ def format_radio_option(opt, beste_opt, aktiv):
 def render_kleinen_gruenen_hinweis(beste_opt, aktiv, p: dict):
     if aktiv and beste_opt is not None:
         st.markdown(
-            f"<div style='color:{p['green_hint']}; font-size:0.84rem; font-weight:600; line-height:1.25; margin-top:-0.55rem; margin-bottom:0.65rem;'>{beste_opt}</div>",
+            f"<div class='green-opt-hint' style='color:{p['green_hint']} !important;'>{beste_opt}</div>",
             unsafe_allow_html=True,
         )
 
