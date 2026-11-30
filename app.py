@@ -78,7 +78,7 @@ def get_theme_palette(dark: bool) -> dict:
         "step_done_border": "#38bdf8",
         "step_done_num": "#0369a1",
         "best_fg": "#dcfce7",
-        "best_radio_text": "#4ade80",
+        "best_radio_text": "#16a34a",
         "best_bg": "#15803d",
         "best_border": "#22c55e",
         "step_btn_bg": "#64748b",
@@ -140,20 +140,6 @@ def apply_custom_design(p: dict):
         [data-testid="stRadio"] div[role="radiogroup"] label div {{
             color: {p["label_text"]} !important;
             opacity: 1 !important;
-        }}
-
-        /* Beste Radio-Option (inkl. hellgrünem Stern) */
-        .radio-best-option,
-        .radio-best-option *,
-        .best-star {{
-            color: {p["best_radio_text"]} !important;
-            font-weight: 700 !important;
-            opacity: 1 !important;
-        }}
-        .best-star {{
-            margin-right: 6px;
-            font-size: 1.05em;
-            display: inline-block;
         }}
 
         .auswahl-info-bar {{
@@ -453,46 +439,6 @@ def apply_custom_design(p: dict):
         unsafe_allow_html=True,
     )
 
-    st.components.v1.html(
-        """
-        <script>
-        function styleBestRadioOptions() {
-            const doc = window.parent.document;
-            const labels = doc.querySelectorAll('[data-testid="stRadio"] div[role="radiogroup"] label');
-            labels.forEach(label => {
-                const textTarget = label.querySelector('[data-testid="stMarkdownContainer"] p') || label;
-                const fullText = textTarget.textContent || "";
-                const hasBest = fullText.includes("★") && fullText.includes("(Beste Option)");
-
-                if (hasBest) {
-                    label.classList.add("radio-best-option");
-                    if (!label.querySelector(".best-star")) {
-                        const cleanText = fullText.replace(/^★\s*/, "");
-                        textTarget.innerHTML = '<span class="best-star">★</span>' + cleanText;
-                    }
-                } else {
-                    label.classList.remove("radio-best-option");
-                }
-            });
-        }
-
-        styleBestRadioOptions();
-        setTimeout(styleBestRadioOptions, 80);
-        setTimeout(styleBestRadioOptions, 250);
-
-        if (!window.__bestRadioObserverAttached) {
-            window.__bestRadioObserverAttached = true;
-            const obs = new MutationObserver(() => {
-                requestAnimationFrame(styleBestRadioOptions);
-            });
-            obs.observe(window.parent.document.body, { childList: true, subtree: true });
-        }
-        </script>
-        """,
-        height=0,
-        width=0,
-    )
-
 
 palette = get_theme_palette(st.session_state.nachtmodus)
 apply_custom_design(palette)
@@ -615,17 +561,19 @@ def format_radio_option(opt, beste_opt, aktiv):
     return opt
 
 
-def best_radio(label, options, key, aktiv, p: dict, beste_opt=None, index=0):
-    fmt = lambda opt: format_radio_option(opt, beste_opt, aktiv)
-    return st.radio(label, options, index=index, format_func=fmt, key=key)
-
-
 def render_kleinen_gruenen_hinweis(beste_opt, aktiv, p: dict):
     if aktiv and beste_opt is not None:
         st.markdown(
             f"<div class='green-opt-hint'>★ Beste Option: {beste_opt}</div>",
             unsafe_allow_html=True,
         )
+
+
+def best_radio(label, options, key, aktiv, p: dict, beste_opt=None, index=0):
+    fmt = lambda opt: format_radio_option(opt, beste_opt, aktiv)
+    val = st.radio(label, options, index=index, format_func=fmt, key=key)
+    render_kleinen_gruenen_hinweis(beste_opt, aktiv, p)
+    return val
 
 
 def opt_selectbox(label, options, key, aktiv, p: dict, beste_opt=None, index=None, format_func=None, beste_label=None):
@@ -3937,7 +3885,7 @@ with tab1:
             st.metric(label="Netto-Ertrag Volkswirtschaft", value=f"{netto_volk_jahr:,.2f} €/Jahr")
             st.metric(label="Förderkosten pro Tonne CO₂ (Volkswirtschaft)", value=f"{kosten_pro_t_volk:,.2f} € / t CO₂")
 
-        if not st.session_state.nachtmodus:
+        if st.session_state.nachtmodus:
             fig_moor = go.Figure(
                 data=[
                     go.Bar(
@@ -3976,30 +3924,27 @@ with tab2:
         kosten_pro_t_beccs = st.number_input("Vollkosten BECCS (€ / t CO₂)", min_value=0.0, value=115.0, step=5.0)
         erloes_pro_t_beccs = st.number_input("Erlös / Zertifikate (€ / t CO₂)", min_value=0.0, value=140.0, step=5.0)
 
-    co2_entfernung_beccs = biomasse_menge * 1.8 * (abscheiderate / 100.0)
-    kosten_beccs = co2_entfernung_beccs * kosten_pro_t_beccs
-    erloes_beccs = co2_entfernung_beccs * erloes_pro_t_beccs
-    netto_beccs = erloes_beccs - kosten_beccs
+    co2_entfernt_beccs = biomasse_menge * 1.65 * (abscheiderate / 100.0)
+    kosten_beccs_jahr = co2_entfernt_beccs * kosten_pro_t_beccs
+    erloes_beccs_jahr = co2_entfernt_beccs * erloes_pro_t_beccs
+    netto_beccs_jahr = erloes_beccs_jahr - kosten_beccs_jahr
 
-    b1, b2, b3, b4 = st.columns(4)
-    b1.metric("Entferntes CO₂", f"{co2_entfernung_beccs:,.1f} t/Jahr")
-    b2.metric("Gesamtkosten", f"{kosten_beccs:,.2f} €/Jahr")
-    b3.metric("Gesamterlöse", f"{erloes_beccs:,.2f} €/Jahr")
-    b4.metric("Netto-Ertrag", f"{netto_beccs:,.2f} €/Jahr")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Entferntes CO₂ / Jahr", f"{co2_entfernt_beccs:,.1f} t")
+    c2.metric("Gesamtkosten BECCS / Jahr", f"{kosten_beccs_jahr:,.0f} €")
+    c3.metric("Netto-Ertrag BECCS / Jahr", f"{netto_beccs_jahr:,.0f} €")
 
-    if not st.session_state.nachtmodus:
+    if st.session_state.nachtmodus:
         fig_beccs = go.Figure(
             data=[
-                go.Bar(
-                    name="BECCS",
-                    x=["Gesamtkosten/Jahr", "Gesamterlöse/Jahr", "Netto-Ertrag/Jahr"],
-                    y=[kosten_beccs, erloes_beccs, netto_beccs],
-                    marker_color="#1565c0",
-                )
+                go.Bar(name="Kosten / Jahr", x=["BECCS"], y=[kosten_beccs_jahr], marker_color="#c62828"),
+                go.Bar(name="Erlöse / Jahr", x=["BECCS"], y=[erloes_beccs_jahr], marker_color="#2e7d32"),
+                go.Bar(name="Netto / Jahr", x=["BECCS"], y=[netto_beccs_jahr], marker_color="#1565c0"),
             ]
         )
         fig_beccs.update_layout(
-            title="BECCS: Kosten, Erlöse & Netto-Ertrag (€/Jahr)",
+            barmode="group",
+            title="BECCS: Jahreskosten, Erlöse & Netto-Ertrag (€/Jahr)",
             template=palette["plotly_template"],
             paper_bgcolor=palette["plotly_paper"],
             plot_bgcolor=palette["plotly_plot"],
@@ -4009,35 +3954,33 @@ with tab2:
 
 
 with tab3:
-    st.header("Vergleich: Moor-Wiedervernässung vs. BECCS & Volkswirtschaft")
-    v1, v2, v3 = st.columns(3)
-    v1.metric("CO₂-Minderung Moor", f"{co2_minderung_moor:,.1f} t/Jahr")
-    v2.metric("CO₂-Entfernung BECCS", f"{co2_entfernung_beccs:,.1f} t/Jahr")
-    v3.metric("Summe CO₂-Wirkung", f"{(co2_minderung_moor + co2_entfernung_beccs):,.1f} t/Jahr")
+    st.header("Vergleich Moor-Wiedervernässung vs. BECCS")
+    st.write(
+        f"**Moor ({bewirtschaftung}):** {co2_minderung_moor:,.1f} t CO₂/Jahr | "
+        f"Netto Bauer: {netto_ertrag_moor:,.2f} €/Jahr | "
+        f"Netto Volkswirtschaft: {netto_volk_jahr:,.2f} €/Jahr"
+    )
+    st.write(
+        f"**BECCS:** {co2_entfernt_beccs:,.1f} t CO₂/Jahr | "
+        f"Netto: {netto_beccs_jahr:,.2f} €/Jahr"
+    )
 
-    if not st.session_state.nachtmodus:
-        fig_vergleich = go.Figure(
+    if st.session_state.nachtmodus:
+        fig_comp = go.Figure(
             data=[
                 go.Bar(
-                    name="Moor (Bauer)",
-                    x=["CO₂ (t/a)", "Kosten (€/a)", "Erlös (€/a)", "Netto (€/a)"],
-                    y=[co2_minderung_moor, kosten_bauer_jahr, gesamterloes_bauer_jahr, netto_ertrag_moor],
-                    marker_color="#2e7d32",
-                ),
-                go.Bar(
-                    name="BECCS",
-                    x=["CO₂ (t/a)", "Kosten (€/a)", "Erlös (€/a)", "Netto (€/a)"],
-                    y=[co2_entfernung_beccs, kosten_beccs, erloes_beccs, netto_beccs],
-                    marker_color="#1565c0",
-                ),
+                    name="CO₂-Minderung / -Entfernung (t/Jahr)",
+                    x=["Moor-Wiedervernässung", "BECCS"],
+                    y=[co2_minderung_moor, co2_entfernt_beccs],
+                    marker_color=["#2e7d32", "#1565c0"],
+                )
             ]
         )
-        fig_vergleich.update_layout(
-            barmode="group",
-            title="Direkter Vergleich: Moor (Bauer) vs. BECCS",
+        fig_comp.update_layout(
+            title="Jährliche CO₂-Wirkung im Vergleich (t CO₂/Jahr)",
             template=palette["plotly_template"],
             paper_bgcolor=palette["plotly_paper"],
             plot_bgcolor=palette["plotly_plot"],
             font=dict(color=palette["text"]),
         )
-        st.plotly_chart(fig_vergleich, use_container_width=True)
+        st.plotly_chart(fig_comp, use_container_width=True)
