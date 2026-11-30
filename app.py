@@ -2227,21 +2227,32 @@ KULTUR_CO2_FAKTOREN_T_HA = {
     "Schwarzerle": 26.5,
     "Rohrkolben": 27.5,
 }
+def berechne_kultur_co2_und_vermeidungskosten(
+    kultur_name,
+    flaechen_groesse,
+    moor_typ,
+    vorher_nutzung,
+    kosten_bauer_a,
+    kosten_volk_a,
+):
+    fallback_moor = {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 22.0}
+    basis_roh = KULTUR_CO2_FAKTOREN_T_HA.get(kultur_name, fallback_moor)
 
+    if isinstance(basis_roh, dict):
+        basis_co2 = float(basis_roh.get(moor_typ, fallback_moor.get(moor_typ, 24.0)))
+    else:
+        basis_co2 = float(basis_roh)
 
-def berechne_kultur_co2_und_vermeidungskosten(kultur_name, flaechen_groesse, moor_typ, vorher_nutzung, kosten_bauer_a, kosten_volk_a):
-    basis_co2 = KULTUR_CO2_FAKTOREN_T_HA.get(kultur_name, {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 22})
-vorher_mult = 1.15 if vorher_nutzung == "Ackerland" else 1.0
-co2_gesamt_t = max(0.0, float(flaechen_groesse) * float(basis_co2) * float(vorher_mult))
-vk_bauer_t = (float(kosten_bauer_a) / co2_gesamt_t) if co2_gesamt_t > 0 else 0.0
-vk_volk_t = (float(kosten_volk_a) / co2_gesamt_t) if co2_gesamt_t > 0 else 0.0
-return {
-    "co2_t_a": round(co2_gesamt_t, 2),
-    "vermeidung_bauer_eur_t": round(vk_bauer_t, 2),
-    "vermeidung_volk_eur_t": round(vk_volk_t, 2),
-}
+    vorher_mult = 1.15 if vorher_nutzung == "Ackerland" else 1.0
+    co2_gesamt_t = max(0.0, float(flaechen_groesse) * basis_co2 * float(vorher_mult))
+    vk_bauer_t = (float(kosten_bauer_a) / co2_gesamt_t) if co2_gesamt_t > 0 else 0.0
+    vk_volk_t = (float(kosten_volk_a) / co2_gesamt_t) if co2_gesamt_t > 0 else 0.0
 
-with st.expander("🌍 CO₂-Minderung & Vermeidungskosten pro Kultur (Detail-Matrix)", expanded=False):
+    return {
+        "co2_t_a": round(co2_gesamt_t, 2),
+        "vermeidung_bauer_eur_t": round(vk_bauer_t, 2),
+        "vermeidung_volk_eur_t": round(vk_volk_t, 2),
+    }with st.expander("🌍 CO₂-Minderung & Vermeidungskosten pro Kultur (Detail-Matrix)", expanded=False):
     b42_flaeche = float(st.session_state.get("moor_flaeche_val", 10.0))
     b42_ertrag = float(st.session_state.get("moor_ertrag_val", 800.0))
     b42_kauf = float(st.session_state.get("moor_kaufkosten_val", 0.0))
