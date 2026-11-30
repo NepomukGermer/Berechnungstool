@@ -232,7 +232,6 @@ def berechne_foerderung_wiedervernaesste_boeden(
             stufe = "niedrig"       # -90 bis -50 cm (extensive Weide / Grünland)
 
         if bundesland == "Bayern":
-            # Bayerisches Moorbauernprogramm / VNP / KULAP
             if wasserstand_cm >= -10 and ist_paludikultur:
                 moor_satz_ha = 2200.0
                 prog_bezeichnung = "Bayern: Moorbauernprogramm – Paludikultur mit Stauziel (2.200,00 €/ha)"
@@ -250,7 +249,6 @@ def berechne_foerderung_wiedervernaesste_boeden(
                 prog_bezeichnung = "Bayern: KULAP Extensive Bewirtschaftung Moor (< -50 cm)"
 
         elif bundesland == "Mecklenburg-Vorpommern":
-            # Richtlinie Moorschonende Stauhaltung & Paludikulturen MV
             if wasserstand_cm >= -10 and ist_paludikultur:
                 moor_satz_ha = 650.0
                 prog_bezeichnung = "MV: Paludikultur- & Moorschutzrichtlinie (Stauziel ≥ -10 cm)"
@@ -268,7 +266,6 @@ def berechne_foerderung_wiedervernaesste_boeden(
                 prog_bezeichnung = "MV: AUKM Extensive Bewirtschaftung (< -50 cm)"
 
         elif bundesland == "Niedersachsen":
-            # AUKM / Paludikultur- & Moorbodenschutzprogramme Niedersachsen
             if wasserstand_cm >= -10 and ist_paludikultur:
                 moor_satz_ha = 780.0
                 prog_bezeichnung = "Niedersachsen: Moor- & Paludikulturförderung (≥ -10 cm)"
@@ -286,7 +283,6 @@ def berechne_foerderung_wiedervernaesste_boeden(
                 prog_bezeichnung = "Niedersachsen: AUKM Extensive Bewirtschaftung (< -50 cm)"
 
         else:  # Schleswig-Holstein
-            # Vertragsnaturschutz / Moorschutz & Biologischer Klimaschutz SH
             if wasserstand_cm >= -10 and ist_paludikultur:
                 moor_satz_ha = 720.0
                 prog_bezeichnung = "Schleswig-Holstein: VNS / Moorschutz Paludikultur (≥ -10 cm)"
@@ -303,7 +299,6 @@ def berechne_foerderung_wiedervernaesste_boeden(
                 moor_satz_ha = 240.0
                 prog_bezeichnung = "Schleswig-Holstein: VNS Extensive Bewirtschaftung (< -50 cm)"
 
-        # Zusatzbedingungen nach Bewirtschaftung & Vornutzung
         if ist_tierhaltung and not tier_mit_vns:
             moor_satz_ha *= 0.65
             prog_bezeichnung += " (ohne Vertragsnaturschutz-Baustein)"
@@ -2326,7 +2321,7 @@ with tab1:
     wasserstand_cm = st.session_state.get("moor_wasserstand_val", -20)
     besitz_status = st.session_state.get("moor_besitz_val", "Bereits im Besitz")
     vorher_nutzung = st.session_state.get("moor_vorher_val", "Grünland")
-    bisherige_ertraege_pro_ha = st.session_state.get("moor_ertrag_val", 800.0)
+    bisherige_ertraege_pro_ha = 0.0
     kaufkosten_gesamt = st.session_state.get("moor_kaufkosten_val", 0.0)
     co2_schadenskosten_satz = st.session_state.get("moor_co2_schaden_val", 990.0)
 
@@ -2482,16 +2477,8 @@ with tab1:
             st.button("← Schritt zurück", on_click=go_back, key="btn_zurueck_1")
         with nav_col2:
             st.button("🏠 Zur Startseite", on_click=go_to_start, key="btn_start_1")
-        st.subheader("Schritt 2 von 3: Bisherige Erträge & Bewirtschaftung")
-        ertrag_tmp = bisherige_ertraege_pro_ha
-        if besitz_status == "Bereits im Besitz":
-            ertrag_tmp = st.number_input(
-                "Wie hoch waren die bisherigen Erträge auf der Fläche (€/ha und Jahr)?",
-                min_value=0.0,
-                value=float(bisherige_ertraege_pro_ha),
-                step=50.0,
-                key="input_bisher_ertrag",
-            )
+        st.subheader("Schritt 2 von 3: Bewirtschaftung")
+        ertrag_tmp = 0.0
         bew_optionen = bewirtschaftung_optionen_fuer_moortyp_und_wasserstand(moor_typ, wasserstand_cm)
         if not bew_optionen:
             bew_optionen = ["Konventionelles Grünland / Acker"]
@@ -2579,7 +2566,7 @@ with tab1:
 
         st.markdown("---")
         if st.button("Weiter →", type="primary", key="btn_weiter_1"):
-            st.session_state.moor_ertrag_val = ertrag_tmp
+            st.session_state.moor_ertrag_val = 0.0
             st.session_state.moor_bewirtschaftung_val = bew_tmp
             st.session_state.moor_etablierung_val = etab_tmp
             st.session_state.moor_etablierung_detail_val = etab_detail_tmp
