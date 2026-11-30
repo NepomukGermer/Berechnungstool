@@ -1,8 +1,243 @@
+import base64
 import streamlit as st
 import plotly.graph_objects as go
 
 st.set_page_config(page_title="Klima- & Berechnungs-Hub", layout="wide")
-st.title("🌱 Klima- & Berechnungs-Hub")
+
+
+def apply_custom_design():
+    st.markdown(
+        """
+        <style>
+        /* Grundlayout & Header */
+        .main .block-container {
+            padding-top: 1.5rem;
+            padding-bottom: 2.5rem;
+        }
+        .hero-banner {
+            background: linear-gradient(120deg, #064e3b 0%, #0f766e 52%, #1d4ed8 100%);
+            color: #ffffff;
+            padding: 20px 24px;
+            border-radius: 16px;
+            margin-bottom: 18px;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.16);
+        }
+        .hero-banner h1 {
+            margin: 0 0 4px 0;
+            font-size: 1.75rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+        .hero-banner p {
+            margin: 0;
+            font-size: 0.94rem;
+            opacity: 0.92;
+        }
+
+        /* Stepper-Fortschrittsleiste */
+        .stepper-wrap {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 10px 0 18px 0;
+        }
+        .step-card {
+            background: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 10px 14px;
+            transition: all 0.22s ease;
+        }
+        .step-card.active {
+            background: #ecfdf5;
+            border-color: #10b981;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.14);
+        }
+        .step-card.done {
+            background: #f0f9ff;
+            border-color: #38bdf8;
+        }
+        .step-num {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+        }
+        .step-card.active .step-num { color: #047857; }
+        .step-card.done .step-num { color: #0369a1; }
+        .step-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin-top: 2px;
+        }
+
+        /* Metric-Karten mit Hover */
+        div[data-testid="stMetric"] {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 14px 16px;
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+            transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+        }
+        div[data-testid="stMetric"]:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08);
+            border-color: #93c5fd;
+        }
+
+        /* Hover-Zoom-Bildkarten */
+        .hover-img-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+            transition: box-shadow 0.25s ease, border-color 0.25s ease;
+            margin-bottom: 12px;
+        }
+        .hover-img-card:hover {
+            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.14);
+            border-color: #3b82f6;
+        }
+        .hover-img-box {
+            width: 100%;
+            height: 175px;
+            overflow: hidden;
+            position: relative;
+            background: #0f172a;
+        }
+        .hover-img-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .hover-img-card:hover .hover-img-box img {
+            transform: scale(1.07);
+        }
+        .hover-img-caption {
+            padding: 10px 14px;
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+        }
+        .hover-img-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 0;
+        }
+        .hover-img-sub {
+            font-size: 0.78rem;
+            color: #475569;
+            margin: 2px 0 0 0;
+        }
+
+        /* Pegel-Container Hover */
+        .pegel-panel {
+            background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%);
+            border: 1.5px solid #93c5fd;
+            border-radius: 14px;
+            padding: 16px 20px;
+            margin: 10px 0 16px 0;
+            box-shadow: 0 4px 14px rgba(29, 78, 216, 0.07);
+            transition: transform 0.22s ease, box-shadow 0.22s ease;
+        }
+        .pegel-panel:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 24px rgba(29, 78, 216, 0.13);
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _svg_data_uri(title: str, subtitle: str, c1: str, c2: str, emoji: str) -> str:
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320">
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="{c1}"/>
+      <stop offset="100%" stop-color="{c2}"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="320" fill="url(#g)"/>
+  <circle cx="540" cy="70" r="95" fill="#ffffff" fill-opacity="0.10"/>
+  <circle cx="95" cy="275" r="120" fill="#ffffff" fill-opacity="0.08"/>
+  <text x="36" y="86" font-size="44">{emoji}</text>
+  <text x="36" y="156" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="800">{title}</text>
+  <text x="36" y="196" fill="#e2e8f0" font-family="system-ui, -apple-system, sans-serif" font-size="18">{subtitle}</text>
+  <rect x="36" y="232" width="168" height="34" rx="17" fill="#ffffff" fill-opacity="0.18"/>
+  <text x="54" y="254" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700">Hover zum Zoomen</text>
+</svg>"""
+    b64 = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+    return f"data:image/svg+xml;base64,{b64}"
+
+
+# Optional kannst du hier eigene Bild-URLs oder lokale Pfade hinterlegen;
+# falls leer/nicht gesetzt, greift automatisch die passende SVG-Visualisierung.
+BILD_QUELLEN = {
+    "moor_start": _svg_data_uri("Moor & Klimaschutz", "Wiedervernässung, CO₂-Bindung & Paludikultur", "#065f46", "#1d4ed8", "🌿"),
+    "Nasswiese": _svg_data_uri("Nasswiese", "Feuchtgrünland, Biodiversität & Biomasse", "#15803d", "#0284c7", "🌾"),
+    "Tierhaltung": _svg_data_uri("Extensive Tierhaltung", "Wasserbüffel, Robustrinder & Wildgatter", "#78350f", "#047857", "🐃"),
+    "Seggen": _svg_data_uri("Seggen-Paludikultur", "Nasse Seggenbestände & stoffliche Nutzung", "#0f766e", "#1e40af", "🌱"),
+    "Torfmoos": _svg_data_uri("Torfmoos (Sphagnum)", "Substratrohstoff & Hochmoor-Renaturierung", "#047857", "#0369a1", "💧"),
+    "Paludi-PV": _svg_data_uri("Paludi-Photovoltaik", "Solarstrom + nasse Flächennutzung kombiniert", "#1e3a8a", "#0d9488", "☀️"),
+    "Rohrglanzgras": _svg_data_uri("Rohrglanzgras", "Sommer- oder Wintermahd & Veredelung", "#166534", "#2563eb", "🌿"),
+    "Schwarzerle": _svg_data_uri("Schwarzerle", "Lang- oder Kurzumtrieb auf nassen Böden", "#14532d", "#334155", "🌳"),
+    "Schilf": _svg_data_uri("Schilf (Phragmites)", "Dachreed, Dämmstoffe & energetische Pfade", "#0f766e", "#1d4ed8", "🌾"),
+    "Rohrkolben": _svg_data_uri("Rohrkolben (Typha)", "Hohe Wasserstände & vielseitige Biomasse", "#1e40af", "#059669", "🪴"),
+    "Konventionelles Grünland / Acker": _svg_data_uri("Ausgangsfläche", "Konventionelle Nutzung vs. Wiedervernässung", "#475569", "#64748b", "🚜"),
+    "beccs_anlage": _svg_data_uri("BECCS-Technologie", "Biomasse, CO₂-Abscheidung & Speicherung", "#0f172a", "#2563eb", "⚡"),
+}
+
+
+def render_hover_bild(schluessel: str, titel: str, untertitel: str = "", extra_url: str | None = None):
+    src = extra_url or BILD_QUELLEN.get(schluessel) or BILD_QUELLEN["moor_start"]
+    sub_html = f'<p class="hover-img-sub">{untertitel}</p>' if untertitel else ""
+    html = (
+        f'<div class="hover-img-card">'
+        f'<div class="hover-img-box"><img src="{src}" alt="{titel}"/></div>'
+        f'<div class="hover-img-caption"><p class="hover-img-title">{titel}</p>{sub_html}</div>'
+        f'</div>'
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def render_stepper(current_step: int):
+    steps = [
+        ("Schritt 1", "Fläche & Ausgangslage"),
+        ("Schritt 2", "Bewirtschaftung & Pegel"),
+        ("Schritt 3", "Nutzung, Logistik & Ergebnis"),
+    ]
+    cards = []
+    for idx, (num, title) in enumerate(steps):
+        cls = "step-card"
+        badge = ""
+        if idx == current_step:
+            cls += " active"
+            badge = " • Aktiv"
+        elif idx < current_step:
+            cls += " done"
+            badge = " ✓"
+        cards.append(
+            f'<div class="{cls}"><div class="step-num">{num}{badge}</div><div class="step-title">{title}</div></div>'
+        )
+    st.markdown(f'<div class="stepper-wrap">{"".join(cards)}</div>', unsafe_allow_html=True)
+
+
+apply_custom_design()
+st.markdown(
+    """
+    <div class="hero-banner">
+        <h1>🌱 Klima- & Berechnungs-Hub</h1>
+        <p>Interaktive Wirtschaftlichkeits- & Klimawirkungsanalyse für Moor-Wiedervernässung, Paludikultur und BECCS</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 if "moor_step" not in st.session_state:
     st.session_state.moor_step = 0
@@ -110,7 +345,7 @@ def render_wasserstand_pegel_skala(bewirtschaftung, w_min, w_max):
     ticks_html = "".join(ticks_teile)
 
     html = (
-        f'<div style="background:#eff6ff; border:1.5px solid #93c5fd; border-radius:12px; padding:14px 18px; margin:8px 0 14px 0;">'
+        f'<div class="pegel-panel">'
         f'<div style="font-weight:700; color:#1e3a8a; font-size:0.98rem; margin-bottom:2px;">'
         f'💧 Zulässiger Wasserstand für „{bewirtschaftung}“: {w_min:+d} cm bis {w_max:+d} cm'
         f'</div>'
@@ -2361,6 +2596,8 @@ tab1, tab2, tab3 = st.tabs(["🌱 Moor-Berechnung", "⚡ BECCS-Berechnung", "�
 
 with tab1:
     st.header("Moor-Wiedervernässung & Paludikultur")
+    render_stepper(st.session_state.moor_step)
+
     flaechen_groesse = st.session_state.get("moor_flaeche_val", 10.0)
     bundesland = st.session_state.get("moor_bundesland_val", "Schleswig-Holstein")
     moor_typ = st.session_state.get("moor_typ_val", "Hochmoor")
@@ -2414,68 +2651,72 @@ with tab1:
 
     if st.session_state.moor_step == 0:
         st.success("💡 **Hinweis:** Optionen in :green[**grüner Schrift**] kennzeichnen jeweils die Option mit dem höchsten wirtschaftlichen Erlös.")
-        st.subheader("Schritt 1 von 3: Startmaske – Fläche & Ausgangslage")
-        bundesland_optionen = ["Schleswig-Holstein", "Bayern", "Niedersachsen", "Mecklenburg-Vorpommern"]
-        bundesland_input = st.selectbox(
-            "In welchem Bundesland liegt das Moor?",
-            bundesland_optionen,
-            index=bundesland_optionen.index(bundesland) if bundesland in bundesland_optionen else 0,
-            key="input_bundesland",
-        )
-        flaeche_input = st.number_input(
-            "Wie viel Hektar (ha) möchten Sie wiedervernässen?",
-            min_value=0.1,
-            value=float(flaechen_groesse),
-            step=0.1,
-            key="input_flaeche",
-        )
-        moor_typ_input = st.selectbox(
-            "Um welchen Moortyp handelt es sich?",
-            ["Hochmoor", "Niedermoor", "Weiß ich nicht"],
-            index=["Hochmoor", "Niedermoor", "Weiß ich nicht"].index(moor_typ),
-            key="input_moortyp",
-        )
+        col_f0, col_b0 = st.columns([2, 1])
+        with col_b0:
+            render_hover_bild("moor_start", "Moorlandschaft im Wandel", "Wiedervernässung & CO₂-Minderung")
+        with col_f0:
+            st.subheader("Schritt 1 von 3: Startmaske – Fläche & Ausgangslage")
+            bundesland_optionen = ["Schleswig-Holstein", "Bayern", "Niedersachsen", "Mecklenburg-Vorpommern"]
+            bundesland_input = st.selectbox(
+                "In welchem Bundesland liegt das Moor?",
+                bundesland_optionen,
+                index=bundesland_optionen.index(bundesland) if bundesland in bundesland_optionen else 0,
+                key="input_bundesland",
+            )
+            flaeche_input = st.number_input(
+                "Wie viel Hektar (ha) möchten Sie wiedervernässen?",
+                min_value=0.1,
+                value=float(flaechen_groesse),
+                step=0.1,
+                key="input_flaeche",
+            )
+            moor_typ_input = st.selectbox(
+                "Um welchen Moortyp handelt es sich?",
+                ["Hochmoor", "Niedermoor", "Weiß ich nicht"],
+                index=["Hochmoor", "Niedermoor", "Weiß ich nicht"].index(moor_typ),
+                key="input_moortyp",
+            )
 
-        besitz_input = st.radio(
-            "Besitzen Sie die Fläche bereits oder müssen Sie sie kaufen?",
-            ["Bereits im Besitz", "Muss gekauft werden"],
-            index=["Bereits im Besitz", "Muss gekauft werden"].index(besitz_status),
-            key="input_besitz",
-        )
-        kaufkosten_tmp = 0.0
-        kaufpreis_bundesland_map = {
-            "Schleswig-Holstein": 26875.0,
-            "Bayern": 60864.0,
-            "Niedersachsen": 33497.0,
-            "Mecklenburg-Vorpommern": 21822.0,
-        }
-        if besitz_input == "Muss gekauft werden":
-            preis_bekannt = st.radio("Kennen Sie den Kaufpreis für das Grundstück?", ["Ja", "Nein"], key="input_preis_bekannt")
-            if preis_bekannt == "Ja":
-                kaufpreis_pro_ha = st.number_input(
-                    "Kaufpreis (€/ha):",
-                    min_value=0.0,
-                    value=float(kaufpreis_bundesland_map[bundesland_input]),
-                    step=500.0,
-                    key="input_kaufpreis_ha",
-                )
-                kaufkosten_tmp = kaufpreis_pro_ha * flaeche_input
-            else:
-                richtwert_ha = kaufpreis_bundesland_map[bundesland_input]
-                kaufkosten_tmp = richtwert_ha * flaeche_input
-        vorher_input = st.selectbox(
-            "Was war die Fläche vorher?",
-            ["Ackerland", "Grünland"],
-            index=["Ackerland", "Grünland"].index(vorher_nutzung),
-            key="input_vorher",
-        )
-        co2_schaden_input = st.number_input(
-            "Eingesparte CO₂-Folgekosten (€ / t CO₂, UBA-Methodenkonvention 4.0):",
-            min_value=0.0,
-            value=float(co2_schadenskosten_satz),
-            step=10.0,
-            key="input_co2_schaden",
-        )
+            besitz_input = st.radio(
+                "Besitzen Sie die Fläche bereits oder müssen Sie sie kaufen?",
+                ["Bereits im Besitz", "Muss gekauft werden"],
+                index=["Bereits im Besitz", "Muss gekauft werden"].index(besitz_status),
+                key="input_besitz",
+            )
+            kaufkosten_tmp = 0.0
+            kaufpreis_bundesland_map = {
+                "Schleswig-Holstein": 26875.0,
+                "Bayern": 60864.0,
+                "Niedersachsen": 33497.0,
+                "Mecklenburg-Vorpommern": 21822.0,
+            }
+            if besitz_input == "Muss gekauft werden":
+                preis_bekannt = st.radio("Kennen Sie den Kaufpreis für das Grundstück?", ["Ja", "Nein"], key="input_preis_bekannt")
+                if preis_bekannt == "Ja":
+                    kaufpreis_pro_ha = st.number_input(
+                        "Kaufpreis (€/ha):",
+                        min_value=0.0,
+                        value=float(kaufpreis_bundesland_map[bundesland_input]),
+                        step=500.0,
+                        key="input_kaufpreis_ha",
+                    )
+                    kaufkosten_tmp = kaufpreis_pro_ha * flaeche_input
+                else:
+                    richtwert_ha = kaufpreis_bundesland_map[bundesland_input]
+                    kaufkosten_tmp = richtwert_ha * flaeche_input
+            vorher_input = st.selectbox(
+                "Was war die Fläche vorher?",
+                ["Ackerland", "Grünland"],
+                index=["Ackerland", "Grünland"].index(vorher_nutzung),
+                key="input_vorher",
+            )
+            co2_schaden_input = st.number_input(
+                "Eingesparte CO₂-Folgekosten (€ / t CO₂, UBA-Methodenkonvention 4.0):",
+                min_value=0.0,
+                value=float(co2_schadenskosten_satz),
+                step=10.0,
+                key="input_co2_schaden",
+            )
         st.markdown("---")
         if st.button("Weiter →", type="primary", key="btn_weiter_0"):
             st.session_state.moor_bundesland_val = bundesland_input
@@ -2501,17 +2742,24 @@ with tab1:
         ertrag_tmp = 0.0
         bew_optionen = bewirtschaftung_optionen_fuer_moortyp(moor_typ)
         aktuelle_bew = bewirtschaftung if bewirtschaftung in bew_optionen else bew_optionen[0]
-        bew_tmp = st.selectbox(
-            "Wie möchten Sie wirtschaften?",
-            bew_optionen,
-            index=bew_optionen.index(aktuelle_bew),
-            key=f"input_bewirtschaftung_{moor_typ}",
-        )
 
-        # Blau hinterlegte Wasserstands-Skala (rein informativ, Mittelwert im Hintergrund)
-        w_min_sel, w_max_sel = WASSERSTAND_BEREICHE.get(bew_tmp, (-20, 0))
-        wasserstand_tmp = wasserstand_mittelwert(bew_tmp)
-        render_wasserstand_pegel_skala(bew_tmp, w_min_sel, w_max_sel)
+        col_s1_left, col_s1_right = st.columns([1.45, 1.0])
+        with col_s1_left:
+            bew_tmp = st.selectbox(
+                "Wie möchten Sie wirtschaften?",
+                bew_optionen,
+                index=bew_optionen.index(aktuelle_bew),
+                key=f"input_bewirtschaftung_{moor_typ}",
+            )
+            w_min_sel, w_max_sel = WASSERSTAND_BEREICHE.get(bew_tmp, (-20, 0))
+            wasserstand_tmp = wasserstand_mittelwert(bew_tmp)
+            render_wasserstand_pegel_skala(bew_tmp, w_min_sel, w_max_sel)
+        with col_s1_right:
+            render_hover_bild(
+                bew_tmp,
+                bew_tmp,
+                f"Richtpegel: {w_min_sel:+d} bis {w_max_sel:+d} cm (Moortyp: {moor_typ})",
+            )
 
         etab_tmp = etablierungs_art
         etab_detail_tmp = etablierungs_detail
@@ -2620,6 +2868,8 @@ with tab1:
         transport_km_tmp = 20.0
         lagerung_geplant_tmp = "Nein"
         lagerung_art_tmp = None
+
+        render_hover_bild(bewirtschaftung, f"Pfadkonfiguration: {bewirtschaftung}", "Nutzung, Logistik und Ergebnisberechnung")
 
         if bewirtschaftung == "Tierhaltung":
             verwertung_tmp = "Tierhaltung"
@@ -3161,25 +3411,29 @@ with tab1:
 
 with tab2:
     st.header("BECCS-Berechnung (Carbon Capture & Storage)")
-    beccs_technologie = st.selectbox(
-        "Technologie zur CO₂-Abscheidung:",
-        ["Aminwäsche (Post-Combustion)", "Oxyfuel-Verfahren", "Druckwechseladsorption (PSA)"],
-        key="beccs_tech",
-    )
-    bauflaeche = st.number_input("Baufläche der BECCS-Anlage (m²):", min_value=0.0, value=2500.0, step=100.0, key="beccs_flaeche")
-    biomasse_herkunft = st.selectbox(
-        "Herkunft der Biomasse:",
-        ["Regional (< 50 km)", "National (50 - 200 km)", "International (> 200 km)"],
-        key="beccs_herkunft",
-    )
-    biomasse_art = st.selectbox(
-        "Woraus besteht die Biomasse (Zusammensetzung):",
-        ["Forstrestholz / Altholz", "Landwirtschaftliche Reststoffe (Stroh)", "Spezielle Energiepflanzen (Miscanthus)"],
-        key="beccs_art",
-    )
-    biomasse_menge = st.number_input("Biomasse-Einsatz (t/Jahr):", min_value=0.0, value=5000.0, step=100.0, key="beccs_biomasse")
-    abscheide_grad = st.slider("CO₂-Abscheidegrad (%):", min_value=50, max_value=100, value=90, key="beccs_grad")
-    co2_preis = st.number_input("Aktueller CO₂-Zertifikatspreis (€/t CO₂):", min_value=0.0, value=120.0, step=5.0, key="beccs_preis")
+    col_b_left, col_b_right = st.columns([1.5, 1.0])
+    with col_b_right:
+        render_hover_bild("beccs_anlage", "BECCS-Prozesskette", "Abscheidung, Biomassepfad & Speicherung")
+    with col_b_left:
+        beccs_technologie = st.selectbox(
+            "Technologie zur CO₂-Abscheidung:",
+            ["Aminwäsche (Post-Combustion)", "Oxyfuel-Verfahren", "Druckwechseladsorption (PSA)"],
+            key="beccs_tech",
+        )
+        bauflaeche = st.number_input("Baufläche der BECCS-Anlage (m²):", min_value=0.0, value=2500.0, step=100.0, key="beccs_flaeche")
+        biomasse_herkunft = st.selectbox(
+            "Herkunft der Biomasse:",
+            ["Regional (< 50 km)", "National (50 - 200 km)", "International (> 200 km)"],
+            key="beccs_herkunft",
+        )
+        biomasse_art = st.selectbox(
+            "Woraus besteht die Biomasse (Zusammensetzung):",
+            ["Forstrestholz / Altholz", "Landwirtschaftliche Reststoffe (Stroh)", "Spezielle Energiepflanzen (Miscanthus)"],
+            key="beccs_art",
+        )
+        biomasse_menge = st.number_input("Biomasse-Einsatz (t/Jahr):", min_value=0.0, value=5000.0, step=100.0, key="beccs_biomasse")
+        abscheide_grad = st.slider("CO₂-Abscheidegrad (%):", min_value=50, max_value=100, value=90, key="beccs_grad")
+        co2_preis = st.number_input("Aktueller CO₂-Zertifikatspreis (€/t CO₂):", min_value=0.0, value=120.0, step=5.0, key="beccs_preis")
 
     tech_kosten_faktor = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}[beccs_technologie]
     herkunft_faktor = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}[biomasse_herkunft]
@@ -3206,10 +3460,47 @@ with tab3:
     st.header("📊 10-Jahres-Vergleich: Moor & BECCS")
     jahre = list(range(1, 11))
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=jahre, y=[netto_ertrag_moor * j for j in jahre], mode="lines", name="Moor: Netto-Ertrag Bauern (inkl. Förderung)", line=dict(color="green", dash="dash")))
-    fig.add_trace(go.Scatter(x=jahre, y=[kosten_volk_jahr * j for j in jahre], mode="lines", name="Moor: Volkswirtsch. Kosten (Fördergelder)", line=dict(color="red", dash="solid")))
-    fig.add_trace(go.Scatter(x=jahre, y=[erloes_volk_jahr * j for j in jahre], mode="lines", name="Moor: Volkswirtsch. Erlöse (eingesp. CO₂-Folgen)", line=dict(color="green", dash="solid")))
-    fig.add_trace(go.Scatter(x=jahre, y=[gesamtkosten_jahr_beccs * j for j in jahre], mode="lines", name="BECCS: Kosten Firma", line=dict(color="blue", dash="dash")))
-    fig.add_trace(go.Scatter(x=jahre, y=[beccs_volk_erloes_jahr * j for j in jahre], mode="lines", name="BECCS: Volkswirtsch. Erlöse (eingesp. CO₂-Folgen)", line=dict(color="blue", dash="solid")))
-    fig.update_layout(title="Entwicklung über 10 Jahre (€)", xaxis_title="Jahre", yaxis_title="Euro (€)", template="plotly_white")
+    fig.add_trace(go.Scatter(
+        x=jahre,
+        y=[netto_ertrag_moor * j for j in jahre],
+        mode="lines+markers",
+        name="Moor: Netto-Ertrag Bauern (inkl. Förderung)",
+        line=dict(color="#10b981", width=3, dash="dash"),
+    ))
+    fig.add_trace(go.Scatter(
+        x=jahre,
+        y=[kosten_volk_jahr * j for j in jahre],
+        mode="lines+markers",
+        name="Moor: Volkswirtsch. Kosten (Fördergelder)",
+        line=dict(color="#ef4444", width=2.5, dash="solid"),
+    ))
+    fig.add_trace(go.Scatter(
+        x=jahre,
+        y=[erloes_volk_jahr * j for j in jahre],
+        mode="lines+markers",
+        name="Moor: Volkswirtsch. Erlöse (eingesp. CO₂-Folgen)",
+        line=dict(color="#059669", width=3, dash="solid"),
+    ))
+    fig.add_trace(go.Scatter(
+        x=jahre,
+        y=[gesamtkosten_jahr_beccs * j for j in jahre],
+        mode="lines+markers",
+        name="BECCS: Kosten Firma",
+        line=dict(color="#3b82f6", width=2.5, dash="dash"),
+    ))
+    fig.add_trace(go.Scatter(
+        x=jahre,
+        y=[beccs_volk_erloes_jahr * j for j in jahre],
+        mode="lines+markers",
+        name="BECCS: Volkswirtsch. Erlöse (eingesp. CO₂-Folgen)",
+        line=dict(color="#1d4ed8", width=3, dash="solid"),
+    ))
+    fig.update_layout(
+        title="Kumulierte Entwicklung über 10 Jahre (€)",
+        xaxis_title="Jahre",
+        yaxis_title="Euro (€)",
+        template="plotly_white",
+        hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=-0.32, xanchor="center", x=0.5),
+    )
     st.plotly_chart(fig, use_container_width=True)
