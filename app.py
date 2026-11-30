@@ -16,47 +16,51 @@ def toggle_nachtmodus():
 def get_theme_palette(dark: bool) -> dict:
     if dark:
         return {
-            "app_bg": "#000000",
-            "text": "#f8fafc",
-            "muted": "#94a3b8",
-            "card_bg": "#0b0f19",
-            "card_bg_alt": "#020617",
-            "border": "#1e293b",
-            "border_hover": "#3b82f6",
-            "hero_bg": "linear-gradient(120deg, #022c22 0%, #0f172a 55%, #1e3a8a 100%)",
-            "hero_sub": "#cbd5e1",
-            "step_active_bg": "#052e16",
-            "step_active_border": "#10b981",
-            "step_active_num": "#34d399",
-            "step_done_bg": "#082f49",
-            "step_done_border": "#38bdf8",
-            "step_done_num": "#38bdf8",
-            "green_hint": "#4ade80",
-            "pegel_bg": "linear-gradient(180deg, #091326 0%, #0b0f19 100%)",
-            "pegel_border": "#1e3a8a",
-            "pegel_title": "#93c5fd",
-            "pegel_sub": "#cbd5e1",
-            "pegel_box_bg": "#020617",
-            "pegel_box_border": "#334155",
-            "pegel_water_bg": "#0c4a6e",
+            "app_bg": "#111317",
+            "text": "#f1f5f9",
+            "label_text": "#e2e8f0",
+            "muted": "#cbd5e1",
+            "card_bg": "#1c212b",
+            "card_bg_alt": "#151922",
+            "input_bg": "#242a36",
+            "border": "#334155",
+            "border_hover": "#60a5fa",
+            "hero_bg": "linear-gradient(120deg, #064e3b 0%, #1e293b 55%, #1d4ed8 100%)",
+            "hero_sub": "#e2e8f0",
+            "step_active_bg": "#132a24",
+            "step_active_border": "#34d399",
+            "step_active_num": "#6ee7b7",
+            "step_done_bg": "#172538",
+            "step_done_border": "#60a5fa",
+            "step_done_num": "#93c5fd",
+            "green_hint": "#86efac",
+            "pegel_bg": "linear-gradient(180deg, #172236 0%, #1c212b 100%)",
+            "pegel_border": "#475569",
+            "pegel_title": "#bfdbfe",
+            "pegel_sub": "#e2e8f0",
+            "pegel_box_bg": "#141820",
+            "pegel_box_border": "#475569",
+            "pegel_water_bg": "#163852",
             "pegel_tick_pos": "#f8fafc",
-            "pegel_tick_neg": "#f87171",
-            "pegel_band_bg": "rgba(37, 99, 235, 0.34)",
-            "pegel_band_border": "#3b82f6",
+            "pegel_tick_neg": "#fca5a5",
+            "pegel_band_bg": "rgba(59, 130, 246, 0.36)",
+            "pegel_band_border": "#60a5fa",
             "pegel_badge_bg": "#2563eb",
             "pegel_zero_line": "#f87171",
             "plotly_template": "plotly_dark",
-            "plotly_paper": "#000000",
-            "plotly_plot": "#0b0f19",
+            "plotly_paper": "#111317",
+            "plotly_plot": "#1c212b",
         }
     return {
         "app_bg": "#ffffff",
         "text": "#0f172a",
+        "label_text": "#1e293b",
         "muted": "#475569",
         "card_bg": "#ffffff",
         "card_bg_alt": "#f8fafc",
-        "border": "#e2e8f0",
-        "border_hover": "#3b82f6",
+        "input_bg": "#f8fafc",
+        "border": "#cbd5e1",
+        "border_hover": "#2563eb",
         "hero_bg": "linear-gradient(120deg, #064e3b 0%, #0f766e 52%, #1d4ed8 100%)",
         "hero_sub": "#f1f5f9",
         "step_active_bg": "#ecfdf5",
@@ -89,7 +93,6 @@ def apply_custom_design(p: dict):
     st.markdown(
         f"""
         <style>
-        /* Grundlayout, schwarzer Nachtmodus & Header */
         .stApp,
         [data-testid="stAppViewContainer"],
         [data-testid="stHeader"] {{
@@ -102,7 +105,29 @@ def apply_custom_design(p: dict):
             padding-bottom: 2.5rem;
         }}
 
-        /* Mini-Button für Nachtmodus / Tagmodus oben rechts */
+        [data-testid="stWidgetLabel"],
+        [data-testid="stWidgetLabel"] p,
+        [data-testid="stWidgetLabel"] label,
+        .stMarkdown,
+        .stMarkdown p,
+        .stMarkdown li,
+        [data-testid="stRadio"] label p,
+        [data-testid="stSelectbox"] label p,
+        [data-testid="stNumberInput"] label p,
+        [data-testid="stSlider"] label p {{
+            color: {p["label_text"]} !important;
+            font-size: 0.95rem !important;
+            font-weight: 500 !important;
+            opacity: 1 !important;
+        }}
+
+        [data-testid="stSelectbox"] > div > div,
+        [data-testid="stNumberInput"] input {{
+            background-color: {p["input_bg"]} !important;
+            color: {p["text"]} !important;
+            border-color: {p["border"]} !important;
+        }}
+
         div[data-testid="stButton"] > button[kind="secondary"] {{
             padding: 0.2rem 0.65rem !important;
             min-height: 1.9rem !important;
@@ -138,10 +163,9 @@ def apply_custom_design(p: dict):
             margin: 0;
             font-size: 0.94rem;
             color: {p["hero_sub"]};
-            opacity: 0.94;
+            opacity: 0.96;
         }}
 
-        /* Stepper-Fortschrittsleiste */
         .stepper-wrap {{
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -165,7 +189,7 @@ def apply_custom_design(p: dict):
             border-color: {p["step_done_border"]};
         }}
         .step-num {{
-            font-size: 0.72rem;
+            font-size: 0.75rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.04em;
@@ -174,28 +198,42 @@ def apply_custom_design(p: dict):
         .step-card.active .step-num {{ color: {p["step_active_num"]}; }}
         .step-card.done .step-num {{ color: {p["step_done_num"]}; }}
         .step-title {{
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             font-weight: 700;
             color: {p["text"]};
             margin-top: 2px;
         }}
 
-        /* Metric-Karten mit Hover */
         div[data-testid="stMetric"] {{
             background: {p["card_bg"]};
-            border: 1px solid {p["border"]};
+            border: 1.5px solid {p["border"]};
             border-radius: 14px;
-            padding: 14px 16px;
-            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+            padding: 15px 18px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
             transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
         }}
         div[data-testid="stMetric"]:hover {{
             transform: translateY(-2px);
-            box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
             border-color: {p["border_hover"]};
         }}
+        div[data-testid="stMetric"] [data-testid="stMetricLabel"],
+        div[data-testid="stMetric"] [data-testid="stMetricLabel"] p {{
+            color: {p["muted"]} !important;
+            font-size: 0.92rem !important;
+            font-weight: 600 !important;
+            opacity: 1 !important;
+        }}
+        div[data-testid="stMetric"] [data-testid="stMetricValue"] {{
+            color: #ffffff !important;
+            font-size: 1.55rem !important;
+            font-weight: 800 !important;
+        }}
+        div[data-testid="stMetric"] [data-testid="stMetricDelta"] {{
+            color: {p["green_hint"]} !important;
+            font-weight: 600 !important;
+        }}
 
-        /* Hover-Zoom-Bildkarten */
         .hover-img-card {{
             background: {p["card_bg"]};
             border: 1px solid {p["border"]};
@@ -233,18 +271,17 @@ def apply_custom_design(p: dict):
             background: {p["card_bg"]};
         }}
         .hover-img-title {{
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             font-weight: 700;
             color: {p["text"]};
             margin: 0;
         }}
         .hover-img-sub {{
-            font-size: 0.78rem;
+            font-size: 0.8rem;
             color: {p["muted"]};
             margin: 2px 0 0 0;
         }}
 
-        /* Pegel-Container Hover */
         .pegel-panel {{
             background: {p["pegel_bg"]};
             border: 1.5px solid {p["pegel_border"]};
@@ -267,7 +304,6 @@ def apply_custom_design(p: dict):
 palette = get_theme_palette(st.session_state.nachtmodus)
 apply_custom_design(palette)
 
-# Mini-Button oben rechts zum Umschalten zwischen Nachtmodus und Tagmodus
 _, mini_btn_col = st.columns([9, 1])
 with mini_btn_col:
     st.button(
@@ -389,7 +425,7 @@ def format_radio_option(opt, beste_opt, aktiv):
 def render_kleinen_gruenen_hinweis(beste_opt, aktiv, p: dict):
     if aktiv and beste_opt is not None:
         st.markdown(
-            f"<div style='color:{p['green_hint']}; font-size:0.78rem; line-height:1.1; margin-top:-0.65rem; margin-bottom:0.55rem;'>{beste_opt}</div>",
+            f"<div style='color:{p['green_hint']}; font-size:0.84rem; font-weight:600; line-height:1.25; margin-top:-0.55rem; margin-bottom:0.65rem;'>{beste_opt}</div>",
             unsafe_allow_html=True,
         )
 
@@ -409,9 +445,6 @@ def opt_selectbox(label, options, key, aktiv, p: dict, beste_opt=None, index=Non
     return val
 
 
-# ==========================================
-# WASSERSTAND-BEREICHE & RICHTWERTE
-# ==========================================
 WASSERSTAND_BEREICHE = {
     "Konventionelles Grünland / Acker": (-100, -50),
     "Tierhaltung": (-90, -30),
@@ -434,7 +467,7 @@ def wasserstand_mittelwert(bewirtschaftung):
 def render_wasserstand_pegel_skala(bewirtschaftung, w_min, w_max, p: dict):
     skala_min = -100
     skala_max = 50
-    gesamt_spanne = skala_max - skala_min  # 150 cm
+    gesamt_spanne = skala_max - skala_min
 
     null_linie_top = ((skala_max - 0) / gesamt_spanne) * 100.0
     bereich_top = ((skala_max - w_max) / gesamt_spanne) * 100.0
@@ -453,21 +486,21 @@ def render_wasserstand_pegel_skala(bewirtschaftung, w_min, w_max, p: dict):
         ticks_teile.append(
             f'<div style="position:absolute; top:{top_pct:.2f}%; left:0; right:0; transform:translateY({y_shift}); display:flex; align-items:center;">'
             f'<div style="width:{strich_w}; height:2px; background:{farbe};"></div>'
-            f'<span style="margin-left:6px; font-size:0.74rem; font-weight:{schrift}; color:{farbe}; white-space:nowrap;">{label_txt}</span>'
+            f'<span style="margin-left:6px; font-size:0.76rem; font-weight:{schrift}; color:{farbe}; white-space:nowrap;">{label_txt}</span>'
             f'</div>'
         )
     ticks_html = "".join(ticks_teile)
 
     html = (
         f'<div class="pegel-panel">'
-        f'<div style="font-weight:700; color:{p["pegel_title"]}; font-size:0.98rem; margin-bottom:2px;">'
+        f'<div style="font-weight:700; color:{p["pegel_title"]}; font-size:1.0rem; margin-bottom:2px;">'
         f'💧 Zulässiger Wasserstand für „{bewirtschaftung}“: {w_min:+d} cm bis {w_max:+d} cm'
         f'</div>'
-        f'<div style="font-size:0.84rem; color:{p["pegel_sub"]}; margin-bottom:12px;">'
+        f'<div style="font-size:0.86rem; color:{p["pegel_sub"]}; margin-bottom:12px;">'
         f'Hinweis: In diesem Bereich darf der Wasserstand relativ zur Geländeoberkante (0 cm) liegen.'
         f'</div>'
         f'<div style="display:flex; align-items:stretch; gap:18px; max-width:520px;">'
-        f'<div style="width:95px; height:250px; position:relative; display:flex; flex-direction:column; justify-content:space-between; align-items:center; font-size:0.78rem; font-weight:700;">'
+        f'<div style="width:95px; height:250px; position:relative; display:flex; flex-direction:column; justify-content:space-between; align-items:center; font-size:0.8rem; font-weight:700;">'
         f'<div style="height:{null_linie_top:.2f}%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:{p["pegel_tick_pos"]};">'
         f'<div style="font-size:1.35rem; line-height:1;">⬆</div>'
         f'<div>über Flur</div>'
@@ -480,7 +513,7 @@ def render_wasserstand_pegel_skala(bewirtschaftung, w_min, w_max, p: dict):
         f'<div style="flex:1; height:250px; position:relative; background:{p["pegel_box_bg"]}; border:1px solid {p["pegel_box_border"]}; border-radius:8px; overflow:hidden;">'
         f'<div style="position:absolute; top:{null_linie_top:.2f}%; bottom:0; left:0; right:0; background:{p["pegel_water_bg"]};"></div>'
         f'<div style="position:absolute; top:{bereich_top:.2f}%; height:{bereich_height:.2f}%; left:0; right:0; background:{p["pegel_band_bg"]}; border-top:2px solid {p["pegel_band_border"]}; border-bottom:2px solid {p["pegel_band_border"]}; display:flex; align-items:center; justify-content:flex-end; padding-right:12px;">'
-        f'<span style="background:{p["pegel_badge_bg"]}; color:#ffffff; font-size:0.78rem; font-weight:700; padding:3px 9px; border-radius:999px; box-shadow:0 1px 2px rgba(0,0,0,0.15);">'
+        f'<span style="background:{p["pegel_badge_bg"]}; color:#ffffff; font-size:0.8rem; font-weight:700; padding:3px 9px; border-radius:999px; box-shadow:0 1px 2px rgba(0,0,0,0.15);">'
         f'{w_min:+d} bis {w_max:+d} cm'
         f'</span>'
         f'</div>'
@@ -524,10 +557,6 @@ def berechne_wasserstand_co2_faktor(wasserstand_cm):
     return 0.92
 
 
-# ==========================================
-# FÖRDERUNG FÜR WIEDERVERNÄSSTE BÖDEN
-# (GAP SÄULE 1 & SÄULE 2 + LANDESPROGRAMME)
-# ==========================================
 PALUDIKULTUR_BEWIRTSCHAFTUNGEN = {"Torfmoos", "Schilf", "Rohrkolben", "Rohrglanzgras", "Seggen", "Schwarzerle"}
 
 
@@ -732,9 +761,6 @@ def berechne_foerderung_wiedervernaesste_boeden(
     }
 
 
-# ==========================================
-# MOORTYP-FILTER & ERTRAGSFAKTOREN
-# ==========================================
 HOCHMOOR_BIOMASSE_ERTRAGSFAKTOR = 0.60
 
 
@@ -758,9 +784,6 @@ def seggen_verwertung_fuer_moortyp(moor_typ):
     return list(SEGGEN_VERWERTUNG_BASIS.keys())
 
 
-# ==========================================
-# BERECHNUNGSLOGIK TIERHALTUNG
-# ==========================================
 TIERHALTUNG_EINSTIEG_OPTIONEN = ["Wasserbüffel", "Robustrinder", "Wildgatter"]
 
 
@@ -961,9 +984,6 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, p: dict, moo
     }
 
 
-# ==========================================
-# BERECHNUNGSLOGIK SCHWARZERLE
-# ==========================================
 def berechne_schwarzerle_kosten_und_erloes(
     flaechen_groesse,
     bisherige_ertraege_pro_ha,
@@ -1036,9 +1056,6 @@ def max_netto_fuer_schwarzerle_teilbaum(
     return bester_netto if bester_netto is not None else 0.0
 
 
-# ==========================================
-# BERECHNUNGSLOGIK ROHRGLANZGRAS
-# ==========================================
 def rohrglanzgras_szenario_daten(etablierungs_art, mahd_zeitpunkt):
     ist_ansaat = etablierungs_art == "Erstetablierung"
     ist_sommer = mahd_zeitpunkt == "Sommermahd"
@@ -1517,9 +1534,6 @@ def max_netto_fuer_rohrglanzgras_teilbaum(
     return bester_netto if bester_netto is not None else 0.0
 
 
-# ==========================================
-# BERECHNUNGSLOGIK SCHILF
-# ==========================================
 def berechne_schilf_netto_pro_ha(
     flaechen_groesse,
     bisherige_ertraege_pro_ha,
@@ -1982,9 +1996,6 @@ def max_netto_fuer_schilf_teilbaum(
     return bester_netto if bester_netto is not None else 0.0
 
 
-# ==========================================
-# BERECHNUNGSLOGIK ROHRKOLBEN
-# ==========================================
 def rohrkolben_szenario_daten(etablierungs_art, mahd_zeitpunkt):
     ist_ansaat = etablierungs_art == "Erstetablierung"
     ist_sommer = mahd_zeitpunkt == "Sommermahd"
@@ -2362,9 +2373,6 @@ def max_netto_fuer_rohrkolben_teilbaum(
     return bester_netto if bester_netto is not None else 0.0
 
 
-# ==========================================
-# SEGGEN, TORFMOOS & NASSWIESE
-# ==========================================
 SEGGEN_ETAB_KOSTEN = {"Natürliche Sukzession": 85.0, "Saat": 165.0, "Anpflanzung": 365.0}
 SEGGEN_ETAB_FAKTOR = {"Anpflanzung": 1.0, "Saat": 0.92, "Natürliche Sukzession": 0.78}
 SEGGEN_VERWERTUNG_BASIS = {
@@ -2471,7 +2479,7 @@ TORFMOOS_STANDORTE = {
         "etab_ha": 5000.0,
         "weisstorf_erloes": 809.38,
         "orchidee_erloes": 3300.00,
-        "saatgut_erloes": 26250.00,
+        "saatgut_erloes": 26250.0,
         "verband_kosten_20j": 3282.75,
         "verband_erloes": 9500.00,
         "absorp_kosten_20j": 2082.75,
@@ -2483,7 +2491,7 @@ TORFMOOS_STANDORTE = {
         "etab_ha": 12000.0,
         "weisstorf_erloes": 1156.25,
         "orchidee_erloes": 5775.00,
-        "saatgut_erloes": 37500.00,
+        "saatgut_erloes": 37500.0,
         "verband_kosten_20j": 3632.75,
         "verband_erloes": 10000.00,
         "absorp_kosten_20j": 2432.75,
@@ -2705,9 +2713,6 @@ def berechne_nasswiese_biomasse_kosten_und_erloes(
     }
 
 
-# ==========================================
-# HAUPT-TABS (MOOR, BECCS, VERGLEICH)
-# ==========================================
 tab1, tab2, tab3 = st.tabs(["🌱 Moor-Berechnung", "⚡ BECCS-Berechnung", "📊 Vergleich & Volkswirtschaft"])
 
 with tab1:
@@ -3318,9 +3323,6 @@ with tab1:
         transport_gewuenscht, transport_bekannt, transport_km = transport_gewuenscht_tmp, transport_bekannt_tmp, transport_km_tmp
         lagerung_geplant, lagerung_art = lagerung_geplant_tmp, lagerung_art_tmp
 
-    # ==========================================
-    # GESAMTAUSWERTUNG MOOR (BAUER & VOLKSWIRTSCHAFT)
-    # ==========================================
     moor_basis_co2 = {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 26.0}[moor_typ]
     vorher_aufschlag = 1.15 if vorher_nutzung == "Ackerland" else 1.0
     wasserstand_faktor = berechne_wasserstand_co2_faktor(wasserstand_cm)
