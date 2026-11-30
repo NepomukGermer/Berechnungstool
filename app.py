@@ -868,17 +868,11 @@ with tab3:
     st.plotly_chart(fig, use_container_width=True)
 
 # ==============================================================================
-# ERGÄNZUNGSMODUL: NOCH FEHLENDE OPTIONEN, AUFBEREITUNGEN & VOLLSTÄNDIGE LOGIK
+# DIREKT EINFÜGBARER ERGÄNZUNGSBLOCK (VOR TAB 1 EINFÜGEN)
 # ==============================================================================
-# Kann entweder als eigenes Testskript gestartet oder in den Hauptcode integriert werden.
-
-import streamlit as st
 from typing import Optional
 
-# ------------------------------------------------------------------------------
-# 1. FEHLENDE NASSWIESEN-OPTIONEN & AUFBEREITUNGEN (AUS DEN BILDERN)
-# ------------------------------------------------------------------------------
-NASSWIESE_ERWEITERTE_PFADE = {
+NASSWIESE_PFADE_NEU = {
     "Tierhaltung": [
         ("Wasserbüffel", "Teilweidesystem", "Fleisch"),
         ("Wasserbüffel", "Teilweidesystem", "Zucht"),
@@ -919,7 +913,7 @@ NASSWIESE_ERWEITERTE_PFADE = {
     ],
 }
 
-NASSWIESE_TRANSPORT_MATRIZEN = {
+NASSWIESE_TRANSPORT_MATRIZEN_NEU = {
     "haeck_gross": {2.5: 45.50, 5.0: 54.50, 10.0: 73.00, 20.0: 109.50, 30.0: 146.50, 50.0: 220.00},
     "haeck_klein": {2.5: 103.00, 5.0: 123.50, 10.0: 163.50, 20.0: 244.50, 30.0: 325.50, 50.0: 487.00},
     "ballen_heu": {2.5: 28.50, 5.0: 32.50, 10.0: 39.50, 20.0: 54.00, 30.0: 68.50, 50.0: 77.60},
@@ -928,7 +922,7 @@ NASSWIESE_TRANSPORT_MATRIZEN = {
 }
 
 
-def nasswiese_transport_kosten_erweitert(
+def nasswiese_transport_kosten_neu(
     gruppe: str,
     transport_gewuenscht: bool,
     transport_bekannt: bool,
@@ -936,14 +930,13 @@ def nasswiese_transport_kosten_erweitert(
 ) -> float:
     if not transport_gewuenscht:
         return 0.0
-    t_map = NASSWIESE_TRANSPORT_MATRIZEN.get(gruppe, NASSWIESE_TRANSPORT_MATRIZEN["haeck_gross"])
+    t_map = NASSWIESE_TRANSPORT_MATRIZEN_NEU.get(gruppe, NASSWIESE_TRANSPORT_MATRIZEN_NEU["haeck_gross"])
     if transport_bekannt and transport_km in t_map:
         return t_map[transport_km]
-    # Vorgabe: Bei unbekannter Entfernung Mittelwert aus 20 km und 30 km
     return (t_map[20.0] + t_map[30.0]) / 2.0
 
 
-def nasswiese_lager_kosten_erweitert(
+def nasswiese_lager_kosten_neu(
     gruppe: str,
     lagerung_geplant: bool,
     lagerung_art: Optional[str]
@@ -960,14 +953,13 @@ def nasswiese_lager_kosten_erweitert(
             "In einem Altgebäude": 55.00,
             "Auf einer freien Fläche mit Abdeckung": 26.50,
         }.get(lagerung_art, 0.0)
-    # Häcksel / Silage / Biogas / Dünger / Torfersatz
     return {
         "In einer Halle": 75.00,
         "Auf einer freien Fläche mit Abdeckung": 28.50,
     }.get(lagerung_art, 0.0)
 
 
-def max_netto_fuer_nasswiese_teilbaum(
+def max_netto_fuer_nasswiese_teilbaum_neu(
     flaechen_groesse: float,
     bisherige_ertraege_pro_ha: float,
     kaufkosten_gesamt: float,
@@ -982,7 +974,7 @@ def max_netto_fuer_nasswiese_teilbaum(
 ) -> float:
     kauf_ann_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     v_liste = [verwertung] if verwertung else [
-        k for k in NASSWIESE_ERWEITERTE_PFADE.keys() if k != "Tierhaltung"
+        k for k in NASSWIESE_PFADE_NEU.keys() if k != "Tierhaltung"
     ]
     tg_liste = [transport_gewuenscht] if transport_gewuenscht is not None else [True, False]
     tb_liste = [transport_bekannt] if transport_bekannt is not None else [True, False]
@@ -991,7 +983,7 @@ def max_netto_fuer_nasswiese_teilbaum(
 
     bester = None
     for v in v_liste:
-        for eintrag in NASSWIESE_ERWEITERTE_PFADE.get(v, []):
+        for eintrag in NASSWIESE_PFADE_NEU.get(v, []):
             f, uf, k_basis, e_basis, grp = eintrag
             if folge is not None and f != folge:
                 continue
@@ -1000,12 +992,12 @@ def max_netto_fuer_nasswiese_teilbaum(
             for tg in tg_liste:
                 for tb in tb_liste:
                     for km in km_liste:
-                        t_kost = nasswiese_transport_kosten_erweitert(grp, tg, tb, km)
+                        t_kost = nasswiese_transport_kosten_neu(grp, tg, tb, km)
                         for lg in lg_liste:
                             la_opts = ["In einer Halle", "In einem Altgebäude", "Auf einer freien Fläche mit Abdeckung"]
                             la_kandidaten = [lagerung_art] if lagerung_art else la_opts
                             for la in la_kandidaten:
-                                l_kost = nasswiese_lager_kosten_erweitert(grp, lg, la)
+                                l_kost = nasswiese_lager_kosten_neu(grp, lg, la)
                                 if lg and la_kost == 0.0:
                                     continue
                                 netto = ((bisherige_ertraege_pro_ha + e_basis) - (k_basis + t_kost + l_kost + kauf_ann_ha)) * flaechen_groesse
@@ -1014,10 +1006,7 @@ def max_netto_fuer_nasswiese_teilbaum(
     return bester if bester is not None else 0.0
 
 
-# ------------------------------------------------------------------------------
-# 2. NOCH FEHLENDE BASIS-WERTE FÜR WEITERE PALUDIKULTUREN (PLATZHALTER)
-# ------------------------------------------------------------------------------
-WEITERE_PALUDIKULTUR_BASIS = {
+WEITERE_PALUDIKULTUR_BASIS_NEU = {
     "Torfmoos": {
         "nutzung_erloes_ha": 1400.0,
         "kosten_bauer_ha": 950.0,
@@ -1050,23 +1039,9 @@ WEITERE_PALUDIKULTUR_BASIS = {
         ],
     },
 }
+```[cite: 1, 2, 3, 4, 5, 6, 7]
 
-
-# ------------------------------------------------------------------------------
-# 3. KURZVORSCHAU DER NOCH FEHLENDEN PUNKTE IN DER UI
-# ------------------------------------------------------------------------------
-def render_fehlende_punkte_uebersicht():
-    st.subheader("Noch fehlende Bausteine im Gesamt-Code")
-    st.markdown(
-        """
-        1. **Volle Rückübernahme der anderen Kulturen**: `Rohrglanzgras`, `Schwarzerle`, `Schilf` und `Rohrkolben` inklusive aller `max_netto_fuer_*_teilbaum`-Funktionen wieder in den Hauptcode einfügen.
-        2. **Feinere Differenzierung bei Nasswiese**: *Pressen am Feldrand*, *Pelletierung mobil*, *Brikettierung*, *Nasswiesenheu (Brennstoff für Heizwerk)*, *Einweggeschirr* und *Proteinkonzentrat als Futter* sowie `beste_option_ermitteln` auf alle Nasswiesen-Dropdowns/-Radios anwenden.
-        3. **Eigene Kosten-/Erlösmodelle für Torfmoos, Photo-Voltaik & Seggen**: Derzeit sind diese in `WEITERE_PALUDIKULTUR_BASIS` nur als Basis-Platzhalter hinterlegt.
-        """
-    )
-
-
-if __name__ == "__main__":
-    st.set_page_config(page_title="Fehlende Bausteine – Übersicht", layout="wide")
-    st.title("🧩 Fehlende Bausteine & Ergänzungen")
-    render_fehlende_punkte_uebersicht()
+### Was beim Einfügen in deinen bestehenden Code noch fehlt
+* **Verdrahtung in `tab1` (Nasswiese)**: Die neuen Nasswiesen-Pfade (`Pressen am Feldrand`, `Pelletierung mobil (Nasswiesenheu)`, `Brikettierung (Nasswiesenheu)`, `Proteinkonzentrat als Futter`, `Einweggeschirr`) und `max_netto_fuer_nasswiese_teilbaum_neu` sind in der UI von `tab1` noch nicht als Auswahlfelder bzw. grüne Bestwert-Markierung hinterlegt[cite: 4, 6].
+* **Rückführung der übrigen Paludikulturen**: `Rohrglanzgras`, `Schwarzerle`, `Schilf` und `Rohrkolben` sind in der vorherigen Gesamtversion gekürzt worden und müssen bei Bedarf mit ihren vollständigen Funktionen wieder ergänzt werden.
+* **Eigenständige Modelle für Torfmoos, Photo-Voltaik & Seggen**: Diese laufen aktuell über die Basiswerte in `WEITERE_PALUDIKULTUR_BASIS_NEU`.
