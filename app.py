@@ -1,6 +1,4 @@
-import json
 import streamlit as st
-import pandas as pd
 import plotly.graph_objects as go
 
 st.set_page_config(page_title="Klima- & Berechnungs-Hub", layout="wide")
@@ -63,26 +61,24 @@ def opt_selectbox(label, options, key, aktiv, beste_opt=None, index=None, format
 
 
 # ==========================================
-# MOORTYP-FILTER & ERTRAGSFAKTOREN
+# WASSERSTAND-BEREICHE (AUS SKIZZE IMG_1190)
 # ==========================================
-HOCHMOOR_BIOMASSE_ERTRAGSFAKTOR = 0.60
+WASSERSTAND_BEREICHE = {
+    "Konventionelles Grünland / Acker": (-100, -50),
+    "Tierhaltung": (-90, -30),        # extensive Beweidung: -90 bis -30 cm
+    "Nasswiese": (-80, -10),          # naturschutzgerechtes Grünland: -80 bis -10 cm
+    "Seggen": (-80, -10),             # naturschutzgerechtes Grünland / Seggenried: -80 bis -10 cm
+    "Paludi-PV": (-80, -10),          # Grünland- / Paludikultur-Bereich (-10 bis 0 cm bei Torfmoos)
+    "Rohrglanzgras": (-70, -10),      # Rohrglanzgras: -70 bis -10 cm
+    "Schwarzerle": (-50, 10),         # Erle: -50 bis +10 cm
+    "Schilf": (-30, 20),              # Schilf: -30 bis +20 cm
+    "Rohrkolben": (-30, 20),          # Röhricht / Schilf-Bereich: -30 bis +20 cm
+    "Torfmoos": (-10, 0),             # Torfmoos: -10 bis 0 cm
+}
 
 
-def bewirtschaftung_optionen_fuer_moortyp(moor_typ):
-    if moor_typ == "Niedermoor":
-        # Niedermoor: nährstoffreicher -> kein Torfmoos
-        return [
-            "Nasswiese",
-            "Tierhaltung",
-            "Seggen",
-            "Paludi-PV",
-            "Rohrglanzgras",
-            "Schwarzerle",
-            "Schilf",
-            "Rohrkolben",
-        ]
-    # Hochmoor & Weiß ich nicht: alle Optionen verfügbar
-    return [
+def bewirtschaftung_optionen_fuer_moortyp_und_wasserstand(moor_typ, wasserstand_cm):
+    alle = [
         "Nasswiese",
         "Tierhaltung",
         "Seggen",
@@ -93,16 +89,275 @@ def bewirtschaftung_optionen_fuer_moortyp(moor_typ):
         "Schilf",
         "Rohrkolben",
     ]
+    if moor_typ == "Niedermoor":
+        alle = [b for b in alle if b != "Torfmoos"]
+
+    passend = []
+    for b in alle:
+        w_min, w_max = WASSERSTAND_BEREICHE.get(b, (-100, 20))
+        if w_min <= wasserstand_cm <= w_max:
+            passend.append(b)
+    return passend
+
+
+def berechne_wasserstand_co2_faktor(wasserstand_cm):
+    """
+    Skaliert die CO2-Minderung (im Boden verbleibendes CO2) relativ zum Wasserstand:
+    - Tief entwässert (-100 bis -90 cm): sehr geringe Minderung (0.05)
+    - Übergang (-90 bis -10 cm): ansteigende Minderung
+    - Optimum (-10 bis 0 cm): voller Minderungseffekt (1.00)
+    - Überstau (+10 bis +20 cm): leicht gedämpft durch CH4-Risiko (0.96 / 0.92)
+    """
+    if wasserstand_cm <= -90:
+        return 0.05
+    if wasserstand_cm < -10:
+        return max(0.05, min(1.0, (wasserstand_cm + 95.0) / 85.0))
+    if wasserstand_cm <= 0:
+        return 1.00
+    if wasserstand_cm <= 10:
+        return 0.96
+    return 0.92
+
+
+# ==========================================
+# FÖRDERUNG FÜR WIEDERVERNÄSSTE BÖDEN
+# (GAP SÄULE 1 & SÄULE 2 + LANDESPROGRAMME)
+# ==========================================
+PALUDIKULTUR_BEWIRTSCHAFTUNGEN = {"Torfmoos", "Schilf", "Rohrkolben", "Rohrglanzgras", "Seggen", "Schwarzerle"}
+
+
+def berechne_foerderung_wiedervernaesste_boeden(
+    flaechen_groesse: float,
+    bundesland: str,
+    wasserstand_cm: int,
+    bewirtschaftung: str,
+    vorher_nutzung: str = "Grünland",
+    verwertung: str | None = None,
+    tier_art: str | None = None,
+    tier_mit_vns: bool = True,
+    umtrieb_art: str | None = None,
+):
+    """
+    Berechnet die jährlichen Fördergelder (€/Jahr) für wiedervernässte / bewirtschaftete Moorböden
+    abhängig von Bundesland, Wasserstand, Bewirtschaftung und Vornutzung (GAP Säule 1 & Säule 2).
+    """
+    if flaechen_groesse <= 0:
+        return {
+            "saeule1_basis": 0.0,
+            "saeule1_umverteilung": 0.0,
+            "saeule1_oeko_tiere": 0.0,
+            "saeule1_gesamt": 0.0,
+            "saeule2_moor_programm": 0.0,
+            "saeule2_ausgleich": 0.0,
+            "saeule2_gesamt": 0.0,
+            "foerderung_gesamt": 0.0,
+            "foerderung_pro_ha": 0.0,
+            "details": [],
+        }
+
+    details = []
+    ist_wiedervernaesst = wasserstand_cm >= -50 and bewirtschaftung != "Konventionelles Grünland / Acker"
+    ist_paludikultur = (bewirtschaftung in PALUDIKULTUR_BEWIRTSCHAFTUNGEN) or (
+        bewirtschaftung == "Paludi-PV" and verwertung == "Torfmoos"
+    )
+
+    # --- SÄULE 1: Bundeseinheitliche Direktzahlungen (2026) ---
+    flaechen_faktor_s1 = 0.85 if bewirtschaftung == "Paludi-PV" else 1.0
+    foerder_ha_s1 = flaechen_groesse * flaechen_faktor_s1
+
+    basis_satz = 147.38
+    s1_basis = foerder_ha_s1 * basis_satz
+    details.append(f"Säule 1 – Einkommensgrundstützung ({basis_satz:.2f} €/ha): {s1_basis:,.2f} €/a")
+
+    ha_stufe1 = min(foerder_ha_s1, 40.0)
+    ha_stufe2 = max(0.0, min(foerder_ha_s1 - 40.0, 20.0))
+    s1_umverteilung = ha_stufe1 * 65.31 + ha_stufe2 * 39.19
+    details.append(f"Säule 1 – Umverteilungsprämie (1.–40. ha 65,31 €/ha; 41.–60. ha 39,19 €/ha): {s1_umverteilung:,.2f} €/a")
+
+    s1_oeko_tiere = 0.0
+    ist_tierhaltung = (
+        bewirtschaftung == "Tierhaltung"
+        or (bewirtschaftung == "Nasswiese" and verwertung == "Tierhaltung")
+        or (bewirtschaftung == "Paludi-PV" and verwertung == "Tierhaltung")
+    )
+
+    if bewirtschaftung == "Konventionelles Grünland / Acker":
+        if wasserstand_cm >= -70:
+            s1_oeko_tiere = foerder_ha_s1 * 60.0
+            details.append(f"Säule 1 – ÖR 2 Vielfältige Kulturen (60,00 €/ha): {s1_oeko_tiere:,.2f} €/a")
+    elif ist_tierhaltung:
+        oer4 = foerder_ha_s1 * 100.0
+        s1_oeko_tiere += oer4
+        details.append(f"Säule 1 – ÖR 4 Extensivierung Dauergrünland (100,00 €/ha): {oer4:,.2f} €/a")
+        if tier_art in ["Wasserbüffel", "Robustrinder"]:
+            tiere_anzahl = foerder_ha_s1 * 0.7
+            if tiere_anzahl >= 3.0:
+                mutterkuh = tiere_anzahl * 85.22
+                s1_oeko_tiere += mutterkuh
+                details.append(f"Säule 1 – Gekoppelte Mutterkuhprämie (85,22 €/Tier): {mutterkuh:,.2f} €/a")
+    elif bewirtschaftung == "Schwarzerle":
+        gehoelz_anteil = 0.40 if umtrieb_art == "Kurzumtrieb" else 0.35
+        oer3 = foerder_ha_s1 * gehoelz_anteil * 600.0
+        s1_oeko_tiere += oer3
+        details.append(f"Säule 1 – ÖR 3 Agroforst ({int(gehoelz_anteil*100)} % Gehölzfläche × 600,00 €/ha): {oer3:,.2f} €/a")
+    elif bewirtschaftung in ["Nasswiese", "Seggen"]:
+        if wasserstand_cm >= -80:
+            oer5 = foerder_ha_s1 * 210.0
+            s1_oeko_tiere += oer5
+            details.append(f"Säule 1 – ÖR 5 Artenreiches Grünland (210,00 €/ha): {oer5:,.2f} €/a")
+    elif bewirtschaftung in ["Rohrglanzgras", "Schilf", "Rohrkolben", "Torfmoos", "Paludi-PV"]:
+        oer7 = foerder_ha_s1 * 40.0
+        s1_oeko_tiere += oer7
+        details.append(f"Säule 1 – ÖR 7 Natura-2000 / Moor-Gebietskulisse (40,00 €/ha): {oer7:,.2f} €/a")
+
+    s1_gesamt = s1_basis + s1_umverteilung + s1_oeko_tiere
+
+    # --- SÄULE 2: Fördergelder für wiedervernässte Moorböden & Paludikulturen je Bundesland ---
+    if bewirtschaftung == "Konventionelles Grünland / Acker" and wasserstand_cm < -50:
+        moor_satz_ha = {
+            "Bayern": 220.0,
+            "Niedersachsen": 160.0,
+            "Schleswig-Holstein": 150.0,
+            "Mecklenburg-Vorpommern": 140.0,
+        }.get(bundesland, 150.0)
+        prog_bezeichnung = f"{bundesland}: Basis-AUKM (tief entwässert < -50 cm)"
+    else:
+        if wasserstand_cm >= -10:
+            stufe = "sehr_hoch"     # -10 bis +20 cm (Stauziel nahe Flur / Überstau)
+        elif wasserstand_cm >= -30:
+            stufe = "hoch"          # -30 bis -10 cm (nasse Bewirtschaftung / Röhricht / Erle)
+        elif wasserstand_cm >= -50:
+            stufe = "mittel"        # -50 bis -30 cm (moorschonende Stauhaltung / Erle / Weide)
+        else:
+            stufe = "niedrig"       # -90 bis -50 cm (extensive Weide / Grünland)
+
+        if bundesland == "Bayern":
+            # Bayerisches Moorbauernprogramm / VNP / KULAP
+            if wasserstand_cm >= -10 and ist_paludikultur:
+                moor_satz_ha = 2200.0
+                prog_bezeichnung = "Bayern: Moorbauernprogramm – Paludikultur mit Stauziel (2.200,00 €/ha)"
+            elif wasserstand_cm >= -10:
+                moor_satz_ha = 1450.0 if vorher_nutzung == "Grünland" else 1650.0
+                prog_bezeichnung = "Bayern: Moorbauernprogramm / VNP – Hoher Wasserstand (≥ -10 cm)"
+            elif stufe == "hoch":
+                moor_satz_ha = 1450.0
+                prog_bezeichnung = "Bayern: Moorbauernprogramm / VNP (-30 bis -10 cm)"
+            elif stufe == "mittel":
+                moor_satz_ha = 900.0 if bewirtschaftung == "Nasswiese" else 820.0
+                prog_bezeichnung = "Bayern: Wiedervernässtes Grünland / Moorschonende Stauhaltung (-50 bis -30 cm)"
+            else:
+                moor_satz_ha = 420.0
+                prog_bezeichnung = "Bayern: KULAP Extensive Bewirtschaftung Moor (< -50 cm)"
+
+        elif bundesland == "Mecklenburg-Vorpommern":
+            # Richtlinie Moorschonende Stauhaltung & Paludikulturen MV
+            if wasserstand_cm >= -10 and ist_paludikultur:
+                moor_satz_ha = 650.0
+                prog_bezeichnung = "MV: Paludikultur- & Moorschutzrichtlinie (Stauziel ≥ -10 cm)"
+            elif wasserstand_cm >= -10:
+                moor_satz_ha = 450.0
+                prog_bezeichnung = "MV: Moorschonende Stauhaltung (≥ -10 cm)"
+            elif stufe == "hoch":
+                moor_satz_ha = 450.0
+                prog_bezeichnung = "MV: Moorschonende Stauhaltung (-30 bis -10 cm)"
+            elif stufe == "mittel":
+                moor_satz_ha = 320.0
+                prog_bezeichnung = "MV: AUKM Moorgrünland (-50 bis -30 cm)"
+            else:
+                moor_satz_ha = 210.0
+                prog_bezeichnung = "MV: AUKM Extensive Bewirtschaftung (< -50 cm)"
+
+        elif bundesland == "Niedersachsen":
+            # AUKM / Paludikultur- & Moorbodenschutzprogramme Niedersachsen
+            if wasserstand_cm >= -10 and ist_paludikultur:
+                moor_satz_ha = 780.0
+                prog_bezeichnung = "Niedersachsen: Moor- & Paludikulturförderung (≥ -10 cm)"
+            elif wasserstand_cm >= -10:
+                moor_satz_ha = 620.0
+                prog_bezeichnung = "Niedersachsen: AUKM Wiedervernässtes Moorgrünland (≥ -10 cm)"
+            elif stufe == "hoch":
+                moor_satz_ha = 560.0
+                prog_bezeichnung = "Niedersachsen: AUKM Moorschonende Stauhaltung (-30 bis -10 cm)"
+            elif stufe == "mittel":
+                moor_satz_ha = 390.0
+                prog_bezeichnung = "Niedersachsen: AUKM Feuchtgrünland (-50 bis -30 cm)"
+            else:
+                moor_satz_ha = 260.0
+                prog_bezeichnung = "Niedersachsen: AUKM Extensive Bewirtschaftung (< -50 cm)"
+
+        else:  # Schleswig-Holstein
+            # Vertragsnaturschutz / Moorschutz & Biologischer Klimaschutz SH
+            if wasserstand_cm >= -10 and ist_paludikultur:
+                moor_satz_ha = 720.0
+                prog_bezeichnung = "Schleswig-Holstein: VNS / Moorschutz Paludikultur (≥ -10 cm)"
+            elif wasserstand_cm >= -10:
+                moor_satz_ha = 580.0
+                prog_bezeichnung = "Schleswig-Holstein: VNS / Moorschutz Stauziel (≥ -10 cm)"
+            elif stufe == "hoch":
+                moor_satz_ha = 520.0
+                prog_bezeichnung = "Schleswig-Holstein: VNS / Moorschutz (-30 bis -10 cm)"
+            elif stufe == "mittel":
+                moor_satz_ha = 360.0
+                prog_bezeichnung = "Schleswig-Holstein: VNS / Feuchtgrünland (-50 bis -30 cm)"
+            else:
+                moor_satz_ha = 240.0
+                prog_bezeichnung = "Schleswig-Holstein: VNS Extensive Bewirtschaftung (< -50 cm)"
+
+        # Zusatzbedingungen nach Bewirtschaftung & Vornutzung
+        if ist_tierhaltung and not tier_mit_vns:
+            moor_satz_ha *= 0.65
+            prog_bezeichnung += " (ohne Vertragsnaturschutz-Baustein)"
+        elif bewirtschaftung == "Torfmoos":
+            moor_satz_ha *= 1.10
+            prog_bezeichnung += " (Sphagnum-Aufschlag +10 %)"
+
+        if ist_wiedervernaesst and vorher_nutzung == "Ackerland" and bundesland != "Bayern":
+            moor_satz_ha += 120.0
+            prog_bezeichnung += " + Acker-zu-Moor-Umwandlungsbonus (+120,00 €/ha)"
+
+    s2_moor_programm = foerder_ha_s1 * moor_satz_ha
+    ausgleichszulage_ha = 65.0
+    s2_ausgleich = foerder_ha_s1 * ausgleichszulage_ha
+    s2_gesamt = s2_moor_programm + s2_ausgleich
+
+    details.append(f"Säule 2 – {prog_bezeichnung} ({moor_satz_ha:,.2f} €/ha): {s2_moor_programm:,.2f} €/a")
+    details.append(f"Säule 2 – Ausgleichszulage benachteiligte Moorgebiete ({ausgleichszulage_ha:.2f} €/ha): {s2_ausgleich:,.2f} €/a")
+
+    foerderung_gesamt = s1_gesamt + s2_gesamt
+    return {
+        "saeule1_basis": s1_basis,
+        "saeule1_umverteilung": s1_umverteilung,
+        "saeule1_oeko_tiere": s1_oeko_tiere,
+        "saeule1_gesamt": s1_gesamt,
+        "saeule2_moor_programm": s2_moor_programm,
+        "saeule2_ausgleich": s2_ausgleich,
+        "saeule2_gesamt": s2_gesamt,
+        "foerderung_gesamt": foerderung_gesamt,
+        "foerderung_pro_ha": foerderung_gesamt / flaechen_groesse,
+        "details": details,
+    }
+
+
+# ==========================================
+# MOORTYP-FILTER & ERTRAGSFAKTOREN
+# ==========================================
+HOCHMOOR_BIOMASSE_ERTRAGSFAKTOR = 0.60
 
 
 def tierhaltung_optionen_fuer_moortyp(moor_typ):
     return ["Wasserbüffel", "Robustrinder", "Wildgatter"]
 
 
-def paludi_pv_unternutzung_fuer_moortyp(moor_typ):
-    if moor_typ == "Niedermoor":
-        return ["Nasswiese", "Tierhaltung", "Ohne Zusatzkultur"]
-    return ["Torfmoos", "Nasswiese", "Tierhaltung", "Ohne Zusatzkultur"]
+def paludi_pv_unternutzung_fuer_moortyp(moor_typ, wasserstand_cm=-20):
+    opts = []
+    if moor_typ != "Niedermoor" and (-10 <= wasserstand_cm <= 0):
+        opts.append("Torfmoos")
+    if -80 <= wasserstand_cm <= -10:
+        opts.append("Nasswiese")
+    if -90 <= wasserstand_cm <= -30:
+        opts.append("Tierhaltung")
+    opts.append("Ohne Zusatzkultur")
+    return opts
 
 
 def nasswiese_pfade_fuer_moortyp(verwertung, moor_typ):
@@ -146,9 +401,9 @@ def berechne_tierhaltung_kosten_und_erloes(
         hs = "Vollweidesystem"
         tier_kosten_ha = 1532.50 if pz == "Zucht" else 1862.50
         markterloes_ha = (620.00 if pz == "Zucht" else 950.00) * ertrags_faktor
-        vns_erloes_ha = 450.00 if mit_vertragsnaturschutz else 0.0
+        vns_erloes_ha = 0.0
     else:
-        vns_erloes_ha = (600.00 if hs == "Teilweidesystem" else 450.00) if mit_vertragsnaturschutz else 0.0
+        vns_erloes_ha = 0.0
         if hs == "Teilweidesystem":
             if ta == "Wasserbüffel":
                 tier_kosten_ha = 1551.00 if pz == "Zucht" else 1981.00
@@ -251,7 +506,7 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, moor_typ="We
         ),
     )
     vns_wahl_str = st.radio(
-        "Vertragsnaturschutz mit einbeziehen?",
+        "Vertragsnaturschutz (Säule 2 Aufschlag) mit einbeziehen?",
         ["Ja", "Nein"],
         format_func=lambda opt: format_radio_option(opt, beste_vns_wahl, aktiv),
         key=f"{prefix}_mit_vns_{moor_typ}",
@@ -1798,11 +2053,9 @@ def berechne_seggen_kosten_und_erloes(
     erloes_ha = e_basis * faktor
     kauf_ann_ha = (kaufkosten_gesamt / 50.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_bauer_ha = etab_kost + k_prod + t_kost + l_kost + kauf_ann_ha
-    kosten_volk_ha = 850.0 + etab_kost + k_prod + l_kost + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_bauer_ha) * flaechen_groesse
     return {
         "kosten_bauer_ha": kosten_bauer_ha,
-        "kosten_volk_ha": kosten_volk_ha,
         "erloes_ha": erloes_ha,
         "netto_gesamt": netto_gesamt,
         "gruppe": grp,
@@ -1816,13 +2069,10 @@ TORFMOOS_STANDORTE = {
         "orchidee_erloes": 4125.00,
         "saatgut_erloes": 30000.0,
         "verband_kosten_20j": 3482.75,
-        "verband_kosten_dir": 12032.75,
         "verband_erloes": 9000.00,
         "absorp_kosten_20j": 2282.75,
-        "absorp_kosten_dir": 10832.75,
         "absorp_erloes": 4500.00,
         "substrat_kosten_20j": 1702.00,
-        "substrat_kosten_dir": 10252.00,
         "substrat_erloes": 4050.00,
     },
     "Ehemaliges Moorgrasland": {
@@ -1831,13 +2081,10 @@ TORFMOOS_STANDORTE = {
         "orchidee_erloes": 3300.00,
         "saatgut_erloes": 26250.00,
         "verband_kosten_20j": 3282.75,
-        "verband_kosten_dir": 8032.75,
         "verband_erloes": 9500.00,
         "absorp_kosten_20j": 2082.75,
-        "absorp_kosten_dir": 6832.75,
         "absorp_erloes": 4750.00,
         "substrat_kosten_20j": 1502.00,
-        "substrat_kosten_dir": 6252.00,
         "substrat_erloes": 4275.00,
     },
     "Schwimmende Matten ohne Vorbehandlung": {
@@ -1846,13 +2093,10 @@ TORFMOOS_STANDORTE = {
         "orchidee_erloes": 5775.00,
         "saatgut_erloes": 37500.00,
         "verband_kosten_20j": 3632.75,
-        "verband_kosten_dir": 15032.75,
         "verband_erloes": 10000.00,
         "absorp_kosten_20j": 2432.75,
-        "absorp_kosten_dir": 13832.75,
         "absorp_erloes": 5000.00,
         "substrat_kosten_20j": 1852.00,
-        "substrat_kosten_dir": 13252.00,
         "substrat_erloes": 4500.00,
     },
     "Vorbehandelte Sphagnum-Matten": {
@@ -1861,13 +2105,10 @@ TORFMOOS_STANDORTE = {
         "orchidee_erloes": 4455.00,
         "saatgut_erloes": 30000.00,
         "verband_kosten_20j": 3782.75,
-        "verband_kosten_dir": 18032.75,
         "verband_erloes": 10800.00,
         "absorp_kosten_20j": 2582.75,
-        "absorp_kosten_dir": 16832.75,
         "absorp_erloes": 5400.00,
         "substrat_kosten_20j": 2002.00,
-        "substrat_kosten_dir": 16252.00,
         "substrat_erloes": 4860.00,
     },
 }
@@ -1930,11 +2171,9 @@ def berechne_torfmoos_kosten_und_erloes(
             l_zusatz += 175.0
     kauf_ann_ha = (kaufkosten_gesamt / 50.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_bauer_ha = kosten_basis + t_zusatz + l_zusatz + kauf_ann_ha
-    kosten_volk_ha = 850.0 + kosten_basis + l_zusatz + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_basis) - kosten_bauer_ha) * flaechen_groesse
     return {
         "kosten_bauer_ha": kosten_bauer_ha,
-        "kosten_volk_ha": kosten_volk_ha,
         "erloes_ha": erloes_basis,
         "netto_gesamt": netto_gesamt,
     }
@@ -2066,11 +2305,9 @@ def berechne_nasswiese_biomasse_kosten_und_erloes(
     l_kost = nasswiese_lager_kosten_ha(verwertung, folge, unter_folge, lagerung_geplant, lagerung_art) * ertrags_faktor
     kauf_ann_ha = (kaufkosten_gesamt / 50.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_bauer_ha = k_basis + t_kost + l_kost + kauf_ann_ha
-    kosten_volk_ha = 850.0 + k_basis + l_kost + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + e_basis) - kosten_bauer_ha) * flaechen_groesse
     return {
         "kosten_bauer_ha": kosten_bauer_ha,
-        "kosten_volk_ha": kosten_volk_ha,
         "erloes_ha": e_basis,
         "netto_gesamt": netto_gesamt,
     }
@@ -2086,14 +2323,23 @@ with tab1:
     flaechen_groesse = st.session_state.get("moor_flaeche_val", 10.0)
     bundesland = st.session_state.get("moor_bundesland_val", "Schleswig-Holstein")
     moor_typ = st.session_state.get("moor_typ_val", "Hochmoor")
+    wasserstand_cm = st.session_state.get("moor_wasserstand_val", -20)
     besitz_status = st.session_state.get("moor_besitz_val", "Bereits im Besitz")
     vorher_nutzung = st.session_state.get("moor_vorher_val", "Grünland")
     bisherige_ertraege_pro_ha = st.session_state.get("moor_ertrag_val", 800.0)
     kaufkosten_gesamt = st.session_state.get("moor_kaufkosten_val", 0.0)
-    bew_optionen_aktuell = bewirtschaftung_optionen_fuer_moortyp(moor_typ)
-    bewirtschaftung = st.session_state.get("moor_bewirtschaftung_val", bew_optionen_aktuell[0])
-    if bewirtschaftung not in bew_optionen_aktuell:
+    co2_schadenskosten_satz = st.session_state.get("moor_co2_schaden_val", 990.0)
+
+    bew_optionen_aktuell = bewirtschaftung_optionen_fuer_moortyp_und_wasserstand(moor_typ, wasserstand_cm)
+    bewirtschaftung = st.session_state.get(
+        "moor_bewirtschaftung_val",
+        bew_optionen_aktuell[0] if bew_optionen_aktuell else "Konventionelles Grünland / Acker",
+    )
+    if bew_optionen_aktuell and bewirtschaftung not in bew_optionen_aktuell:
         bewirtschaftung = bew_optionen_aktuell[0]
+    elif not bew_optionen_aktuell:
+        bewirtschaftung = "Konventionelles Grünland / Acker"
+
     etablierungs_art = st.session_state.get("moor_etablierung_val", "Natürliche Sukzession")
     etablierungs_detail = st.session_state.get("moor_etablierung_detail_val", None)
     torfmoos_standort = st.session_state.get("moor_torfmoos_standort_val", "Abgetrocknetes Moor")
@@ -2120,6 +2366,7 @@ with tab1:
                     f"**Bundesland:** {bundesland}",
                     f"**Fläche:** {flaechen_groesse:.1f} ha",
                     f"**Moortyp:** {moor_typ}",
+                    f"**Wasserstand:** {wasserstand_cm:+d} cm",
                     f"**Status:** {besitz_status}",
                     f"**Vorher:** {vorher_nutzung}",
                 ]
@@ -2129,7 +2376,7 @@ with tab1:
 
     if st.session_state.moor_step == 0:
         st.success("💡 **Hinweis:** Optionen in :green[**grüner Schrift**] kennzeichnen jeweils die Option mit dem höchsten wirtschaftlichen Erlös.")
-        st.subheader("Schritt 1 von 3: Startmaske – Fläche & Ausgangslage")
+        st.subheader("Schritt 1 von 3: Startmaske – Fläche, Wasserstand & Ausgangslage")
         bundesland_optionen = ["Schleswig-Holstein", "Bayern", "Niedersachsen", "Mecklenburg-Vorpommern"]
         bundesland_input = st.selectbox(
             "In welchem Bundesland liegt das Moor?",
@@ -2150,6 +2397,26 @@ with tab1:
             index=["Hochmoor", "Niedermoor", "Weiß ich nicht"].index(moor_typ),
             key="input_moortyp",
         )
+        wasserstand_input = st.slider(
+            "Angestrebter mittlerer Wasserstand unter/über Flur (cm):",
+            min_value=-100,
+            max_value=20,
+            value=int(wasserstand_cm),
+            step=5,
+            format="%d cm",
+            key="input_wasserstand",
+            help="-100 cm = tief entwässert | 0 cm = bodengleich | +20 cm = Überstau. Steuert zulässige Bewirtschaftungen und Wiedervernässungsförderung.",
+        )
+
+        moegliche_bew = bewirtschaftung_optionen_fuer_moortyp_und_wasserstand(moor_typ_input, wasserstand_input)
+        if moegliche_bew:
+            st.caption(f"🌊 **Zulässige Bewirtschaftung bei {wasserstand_input:+d} cm:** {', '.join(moegliche_bew)}")
+        else:
+            st.warning(
+                f"⚠️ Bei **{wasserstand_input:+d} cm** (unter -90 cm) ist nur **Acker / konventionelles Grünland** ohne Wiedervernässung möglich. "
+                "Heben Sie den Wasserstand auf mindestens **-90 cm** an, um Paludikultur oder extensive Beweidung auszuwählen."
+            )
+
         besitz_input = st.radio(
             "Besitzen Sie die Fläche bereits oder müssen Sie sie kaufen?",
             ["Bereits im Besitz", "Muss gekauft werden"],
@@ -2183,17 +2450,29 @@ with tab1:
             index=["Ackerland", "Grünland"].index(vorher_nutzung),
             key="input_vorher",
         )
+        co2_schaden_input = st.number_input(
+            "Eingesparte CO₂-Folgekosten (€ / t CO₂, UBA-Methodenkonvention 4.0):",
+            min_value=0.0,
+            value=float(co2_schadenskosten_satz),
+            step=10.0,
+            key="input_co2_schaden",
+        )
         st.markdown("---")
         if st.button("Weiter →", type="primary", key="btn_weiter_0"):
             st.session_state.moor_bundesland_val = bundesland_input
             st.session_state.moor_flaeche_val = flaeche_input
             st.session_state.moor_typ_val = moor_typ_input
+            st.session_state.moor_wasserstand_val = wasserstand_input
             st.session_state.moor_besitz_val = besitz_input
             st.session_state.moor_kaufkosten_val = kaufkosten_tmp
             st.session_state.moor_vorher_val = vorher_input
-            erlaubte_bew_neu = bewirtschaftung_optionen_fuer_moortyp(moor_typ_input)
-            if st.session_state.get("moor_bewirtschaftung_val") not in erlaubte_bew_neu:
-                st.session_state.moor_bewirtschaftung_val = erlaubte_bew_neu[0]
+            st.session_state.moor_co2_schaden_val = co2_schaden_input
+            erlaubte_bew_neu = bewirtschaftung_optionen_fuer_moortyp_und_wasserstand(moor_typ_input, wasserstand_input)
+            if erlaubte_bew_neu:
+                if st.session_state.get("moor_bewirtschaftung_val") not in erlaubte_bew_neu:
+                    st.session_state.moor_bewirtschaftung_val = erlaubte_bew_neu[0]
+            else:
+                st.session_state.moor_bewirtschaftung_val = "Konventionelles Grünland / Acker"
             go_next()
             st.rerun()
 
@@ -2213,13 +2492,15 @@ with tab1:
                 step=50.0,
                 key="input_bisher_ertrag",
             )
-        bew_optionen = bewirtschaftung_optionen_fuer_moortyp(moor_typ)
+        bew_optionen = bewirtschaftung_optionen_fuer_moortyp_und_wasserstand(moor_typ, wasserstand_cm)
+        if not bew_optionen:
+            bew_optionen = ["Konventionelles Grünland / Acker"]
         aktuelle_bew = bewirtschaftung if bewirtschaftung in bew_optionen else bew_optionen[0]
         bew_tmp = st.selectbox(
-            "Wie möchten Sie wirtschaften?",
+            f"Wie möchten Sie wirtschaften? (gefiltert nach Wasserstand {wasserstand_cm:+d} cm):",
             bew_optionen,
             index=bew_optionen.index(aktuelle_bew),
-            key=f"input_bewirtschaftung_{moor_typ}",
+            key=f"input_bewirtschaftung_{moor_typ}_{wasserstand_cm}",
         )
         etab_tmp = etablierungs_art
         etab_detail_tmp = etablierungs_detail
@@ -2241,6 +2522,19 @@ with tab1:
                 torfmoos_etab_opts,
                 index=torfmoos_etab_opts.index(etablierungs_art) if etablierungs_art in torfmoos_etab_opts else 0,
                 key="input_torfmoos_etab",
+            )
+            torfmoos_standort_opts = list(TORFMOOS_STANDORTE.keys())
+            torfmoos_standort_tmp = st.selectbox(
+                "Ausgangszustand / Etablierungsverfahren für Torfmoos:",
+                torfmoos_standort_opts,
+                index=torfmoos_standort_opts.index(torfmoos_standort) if torfmoos_standort in torfmoos_standort_opts else 0,
+                key="input_torfmoos_standort",
+            )
+            torfmoos_sonnentau_tmp = st.radio(
+                "Begleitkultur Sonnentau (Drosera) integrieren?",
+                ["Nein", "Ja"],
+                index=["Nein", "Ja"].index(torfmoos_sonnentau) if torfmoos_sonnentau in ["Nein", "Ja"] else 0,
+                key="input_torfmoos_sonnentau",
             )
         elif bew_tmp in ["Schwarzerle", "Rohrglanzgras", "Schilf", "Rohrkolben"]:
             etab_opts = ["Natürliche Sukzession", "Erstetablierung"]
@@ -2315,7 +2609,12 @@ with tab1:
         lagerung_geplant_tmp = "Nein"
         lagerung_art_tmp = None
 
-        if bewirtschaftung == "Tierhaltung":
+        if bewirtschaftung == "Konventionelles Grünland / Acker":
+            st.warning("Bei einem Wasserstand unter -90 cm findet keine Wiedervernässung statt (konventionelle Bewirtschaftung).")
+            verwertung_tmp = "Konventionell"
+            folge_tmp = "Konventionelle Nutzung"
+
+        elif bewirtschaftung == "Tierhaltung":
             verwertung_tmp = "Tierhaltung"
             th_res = render_tierhaltung_auswahl(
                 "direkt_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, moor_typ=moor_typ, aktiv=True
@@ -2507,11 +2806,11 @@ with tab1:
                 lagerung_art_tmp = st.selectbox("Welche Lagerungsart möchten Sie wählen?", torf_lager_opts, key="torf_lagerung_art")
 
         elif bewirtschaftung == "Paludi-PV":
-            pv_unternutzung_opts = paludi_pv_unternutzung_fuer_moortyp(moor_typ)
+            pv_unternutzung_opts = paludi_pv_unternutzung_fuer_moortyp(moor_typ, wasserstand_cm)
             verwertung_tmp = st.selectbox(
                 "Welche landwirtschaftliche Nutzung unter den PV-Anlagen soll erfolgen?",
                 pv_unternutzung_opts,
-                key=f"sel_pv_unternutzung_{moor_typ}",
+                key=f"sel_pv_unternutzung_{moor_typ}_{wasserstand_cm}",
             )
             folge_tmp = verwertung_tmp
             if verwertung_tmp == "Torfmoos":
@@ -2553,10 +2852,13 @@ with tab1:
                 )
 
         elif bewirtschaftung == "Nasswiese":
+            nw_kategorien = ["Landwirtschaftliche Nutzung", "Stoffliche und industrielle Verwertung", "Energetische Verwertung"]
+            if -90 <= wasserstand_cm <= -30:
+                nw_kategorien.insert(0, "Tierhaltung")
             verwertung_tmp = st.selectbox(
                 "Welche Nutzung auf der Nasswiese streben Sie an?",
-                ["Tierhaltung", "Landwirtschaftliche Nutzung", "Stoffliche und industrielle Verwertung", "Energetische Verwertung"],
-                key=f"sel_verwertung_nasswiese_{moor_typ}",
+                nw_kategorien,
+                key=f"sel_verwertung_nasswiese_{moor_typ}_{wasserstand_cm}",
             )
             if verwertung_tmp == "Tierhaltung":
                 th_res = render_tierhaltung_auswahl(
@@ -2641,12 +2943,34 @@ with tab1:
         transport_gewuenscht, transport_bekannt, transport_km = transport_gewuenscht_tmp, transport_bekannt_tmp, transport_km_tmp
         lagerung_geplant, lagerung_art = lagerung_geplant_tmp, lagerung_art_tmp
 
+    # ==========================================
+    # GESAMTAUSWERTUNG MOOR (BAUER & VOLKSWIRTSCHAFT)
+    # ==========================================
     moor_basis_co2 = {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 26.0}[moor_typ]
     vorher_aufschlag = 1.15 if vorher_nutzung == "Ackerland" else 1.0
-    co2_minderung_moor = flaechen_groesse * moor_basis_co2 * vorher_aufschlag
+    wasserstand_faktor = berechne_wasserstand_co2_faktor(wasserstand_cm)
+    co2_minderung_moor = flaechen_groesse * moor_basis_co2 * vorher_aufschlag * wasserstand_faktor
     kauf_annuitaet_jahr = kaufkosten_gesamt / 50.0
 
-    if (
+    # Förderung für wiedervernässte Böden (GAP Säule 1 & Säule 2)
+    foerder_daten = berechne_foerderung_wiedervernaesste_boeden(
+        flaechen_groesse=flaechen_groesse,
+        bundesland=bundesland,
+        wasserstand_cm=wasserstand_cm,
+        bewirtschaftung=bewirtschaftung,
+        vorher_nutzung=vorher_nutzung,
+        verwertung=verwertung,
+        tier_art=tier_art,
+        tier_mit_vns=tier_mit_vns,
+        umtrieb_art=unter_folge_auswahl if bewirtschaftung == "Schwarzerle" else None,
+    )
+    foerderung_gesamt_jahr = foerder_daten["foerderung_gesamt"]
+
+    if bewirtschaftung == "Konventionelles Grünland / Acker":
+        kosten_bauer_jahr = flaechen_groesse * 450.0 + kauf_annuitaet_jahr
+        markterloes_moor_jahr = flaechen_groesse * bisherige_ertraege_pro_ha
+
+    elif (
         bewirtschaftung == "Tierhaltung"
         or (bewirtschaftung == "Nasswiese" and verwertung == "Tierhaltung")
         or (bewirtschaftung == "Paludi-PV" and verwertung == "Tierhaltung")
@@ -2665,9 +2989,7 @@ with tab1:
         pv_zusatz_kosten = flaechen_groesse * 33000.0 if bewirtschaftung == "Paludi-PV" else 0.0
         pv_zusatz_erloes = flaechen_groesse * 2.50 if bewirtschaftung == "Paludi-PV" else 0.0
         kosten_bauer_jahr = flaechen_groesse * (tier_daten["bereitstellung"] + tier_daten["tier_kosten"]) + kauf_annuitaet_jahr + pv_zusatz_kosten
-        kosten_volk_jahr = flaechen_groesse * (850.0 + tier_daten["bereitstellung"] + tier_daten["tier_kosten"]) + kauf_annuitaet_jahr + pv_zusatz_kosten
-        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + tier_daten["erloes_ha"]) + pv_zusatz_erloes
-        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
+        markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + tier_daten["erloes_ha"]) + pv_zusatz_erloes
 
     elif bewirtschaftung == "Schwarzerle":
         se_d = berechne_schwarzerle_kosten_und_erloes(
@@ -2680,9 +3002,7 @@ with tab1:
             moor_typ=moor_typ,
         )
         kosten_bauer_jahr = flaechen_groesse * (se_d["etablierung"] + se_d["eingriff"] + se_d["ernte"] + se_d["laufend"]) + kauf_annuitaet_jahr
-        kosten_volk_jahr = flaechen_groesse * (850.0 + se_d["etablierung"] + se_d["eingriff"] + se_d["ernte"] + se_d["laufend"]) + kauf_annuitaet_jahr
-        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + se_d["erloes_ha"])
-        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
+        markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + se_d["erloes_ha"])
 
     elif bewirtschaftung in ["Rohrglanzgras", "Schilf", "Rohrkolben"]:
         parts = (unter_folge_auswahl or "Sommermahd||Häckselgut||Energetische Verwertung||Biogasproduktion||").split("||")
@@ -2699,18 +3019,15 @@ with tab1:
             )
             k_ha = rg_d["etablierung"] + rg_d["laufend"] + rg_d["ernte"] + rg_d["endprodukt"] + rg_d["transport"] + rg_d["lager"]
             kosten_bauer_jahr = flaechen_groesse * k_ha + kauf_annuitaet_jahr
-            kosten_volk_jahr = flaechen_groesse * (850.0 + k_ha - rg_d["transport"]) + kauf_annuitaet_jahr
-            erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + rg_d["erloes_ha"])
-            netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
+            markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + rg_d["erloes_ha"])
         elif bewirtschaftung == "Schilf":
-            netto_ertrag_moor = berechne_schilf_netto_pro_ha(
+            netto_ohne_gap = berechne_schilf_netto_pro_ha(
                 flaechen_groesse, bisherige_ertraege_pro_ha, etablierungs_art, etablierungs_detail, m_p, ef_p, v_p, f_p, bw_p,
                 None, transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt, moor_typ=moor_typ,
             )
             erloes_basis_schilf = 1050.0 * (HOCHMOOR_BIOMASSE_ERTRAGSFAKTOR if moor_typ == "Hochmoor" else 1.0)
-            erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + erloes_basis_schilf)
-            kosten_bauer_jahr = max(0.0, erloes_moor - netto_ertrag_moor)
-            kosten_volk_jahr = kosten_bauer_jahr + flaechen_groesse * 850.0
+            markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + erloes_basis_schilf)
+            kosten_bauer_jahr = max(0.0, markterloes_moor_jahr - netto_ohne_gap)
         else:
             rk_d = berechne_rohrkolben_kosten_und_erloes(
                 flaechen_groesse, bisherige_ertraege_pro_ha, etablierungs_art, m_p, ef_p, v_p, f_p, bw_p,
@@ -2718,9 +3035,7 @@ with tab1:
             )
             k_ha = rk_d["etablierung"] + rk_d["laufend"] + rk_d["ernte"] + rk_d["endprodukt"] + rk_d["transport"] + rk_d["lager"]
             kosten_bauer_jahr = flaechen_groesse * k_ha + kauf_annuitaet_jahr
-            kosten_volk_jahr = flaechen_groesse * (850.0 + k_ha - rk_d["transport"]) + kauf_annuitaet_jahr
-            erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + rk_d["erloes_ha"])
-            netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
+            markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + rk_d["erloes_ha"])
 
     elif bewirtschaftung == "Seggen":
         s_daten = berechne_seggen_kosten_und_erloes(
@@ -2737,9 +3052,7 @@ with tab1:
             moor_typ=moor_typ,
         )
         kosten_bauer_jahr = flaechen_groesse * s_daten["kosten_bauer_ha"]
-        kosten_volk_jahr = flaechen_groesse * s_daten["kosten_volk_ha"]
-        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + s_daten["erloes_ha"])
-        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
+        markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + s_daten["erloes_ha"])
 
     elif bewirtschaftung == "Torfmoos" or (bewirtschaftung == "Paludi-PV" and verwertung == "Torfmoos"):
         t_daten = berechne_torfmoos_kosten_und_erloes(
@@ -2758,9 +3071,7 @@ with tab1:
         pv_zusatz_kosten = flaechen_groesse * 33000.0 if bewirtschaftung == "Paludi-PV" else 0.0
         pv_zusatz_erloes = flaechen_groesse * 2.50 if bewirtschaftung == "Paludi-PV" else 0.0
         kosten_bauer_jahr = flaechen_groesse * t_daten["kosten_bauer_ha"] + pv_zusatz_kosten
-        kosten_volk_jahr = flaechen_groesse * t_daten["kosten_volk_ha"] + pv_zusatz_kosten
-        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + t_daten["erloes_ha"]) + pv_zusatz_erloes
-        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
+        markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + t_daten["erloes_ha"]) + pv_zusatz_erloes
 
     elif bewirtschaftung == "Paludi-PV":
         nw_zuschlag_erloes = 0.0
@@ -2772,9 +3083,7 @@ with tab1:
             nw_zuschlag_erloes = flaechen_groesse * nw_pv["erloes_ha"]
             nw_zuschlag_kosten = flaechen_groesse * nw_pv["kosten_bauer_ha"]
         kosten_bauer_jahr = flaechen_groesse * 33000.0 + nw_zuschlag_kosten + kauf_annuitaet_jahr
-        kosten_volk_jahr = flaechen_groesse * (33000.0 + 850.0) + nw_zuschlag_kosten + kauf_annuitaet_jahr
-        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + 2.50) + nw_zuschlag_erloes
-        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
+        markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + 2.50) + nw_zuschlag_erloes
 
     else:
         nw_daten = berechne_nasswiese_biomasse_kosten_und_erloes(
@@ -2792,24 +3101,58 @@ with tab1:
             moor_typ=moor_typ,
         )
         kosten_bauer_jahr = flaechen_groesse * nw_daten["kosten_bauer_ha"]
-        kosten_volk_jahr = flaechen_groesse * nw_daten["kosten_volk_ha"]
-        erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + nw_daten["erloes_ha"])
-        netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
+        markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + nw_daten["erloes_ha"])
 
+    # Gesamterlös Bauer = Markterlös + Fördergelder für wiedervernässte Böden (Säule 1 & Säule 2)
+    gesamterloes_bauer_jahr = markterloes_moor_jahr + foerderung_gesamt_jahr
+    netto_ertrag_moor = gesamterloes_bauer_jahr - kosten_bauer_jahr
     netto_pro_t_bauer = (netto_ertrag_moor / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0
+
+    # Volkswirtschaftliche Rechnung:
+    # Kosten = ausgezahlte Fördergelder (Säule 1 + Säule 2)
+    # Erlöse = eingesparte Klimafolgekosten (CO2 bleibt im Boden * Schadenskostensatz)
+    kosten_volk_jahr = foerderung_gesamt_jahr
+    erloes_volk_jahr = co2_minderung_moor * co2_schadenskosten_satz
+    netto_volk_jahr = erloes_volk_jahr - kosten_volk_jahr
     kosten_pro_t_volk = (kosten_volk_jahr / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0
 
     if st.session_state.moor_step == 2:
         st.markdown("---")
+        st.subheader("💶 Förderung wiedervernässter Böden (GAP Säule 1 & Säule 2)")
+        f_col1, f_col2, f_col3 = st.columns(3)
+        with f_col1:
+            st.metric(label="Förderung Säule 1 (Direktzahlungen)", value=f"{foerder_daten['saeule1_gesamt']:,.2f} €/Jahr")
+        with f_col2:
+            st.metric(label=f"Förderung Säule 2 ({bundesland})", value=f"{foerder_daten['saeule2_gesamt']:,.2f} €/Jahr")
+        with f_col3:
+            st.metric(
+                label="Gesamte Fördergelder",
+                value=f"{foerderung_gesamt_jahr:,.2f} €/Jahr",
+                delta=f"{foerder_daten['foerderung_pro_ha']:,.2f} €/ha/Jahr",
+            )
+        with st.expander("Aufschlüsselung der Förderbedingungen nach Wasserstand, Bewirtschaftung & Bundesland"):
+            for zeile in foerder_daten["details"]:
+                st.write(f"- {zeile}")
+
+        st.markdown("---")
+        st.subheader("📊 Gesamtergebnis: Betrieb (Bauer) & Volkswirtschaft")
         col1, col2 = st.columns(2)
         with col1:
-            st.metric(label="Abgeschiedenes / Eingespartes CO₂", value=f"{co2_minderung_moor:,.1f} t/Jahr")
-            st.metric(label="Gesamtkosten / Jahr (Bauer)", value=f"{kosten_bauer_jahr:,.2f} €")
-            st.metric(label="Gesamtkosten / Jahr (Volkswirtschaft)", value=f"{kosten_volk_jahr:,.2f} €")
-        with col2:
+            st.metric(label="Eingespartes CO₂ (im Boden gebunden)", value=f"{co2_minderung_moor:,.1f} t/Jahr")
+            st.metric(label="Gesamterlös Bauer (Markt + Fördergelder)", value=f"{gesamterloes_bauer_jahr:,.2f} €/Jahr")
+            st.metric(label="Gesamtkosten / Jahr (Bauer)", value=f"{kosten_bauer_jahr:,.2f} €/Jahr")
+            st.metric(label="Netto-Ertrag Bauer (Erlös inkl. Förderung - Kosten)", value=f"{netto_ertrag_moor:,.2f} €/Jahr")
             st.metric(label="Netto-Erlös pro Tonne CO₂ (Bauer)", value=f"{netto_pro_t_bauer:,.2f} € / t CO₂")
-            st.metric(label="Kosten pro Tonne CO₂ (Volkswirtschaft)", value=f"{kosten_pro_t_volk:,.2f} € / t CO₂")
-            st.metric(label="Netto-Ertrag (Erlös - Kosten Bauer)", value=f"{netto_ertrag_moor:,.2f} €/Jahr")
+        with col2:
+            st.metric(
+                label="Volkswirtschaftliche Erlöse (eingesparte CO₂-Folgekosten)",
+                value=f"{erloes_volk_jahr:,.2f} €/Jahr",
+                delta=f"{co2_schadenskosten_satz:,.0f} €/t CO₂",
+            )
+            st.metric(label="Volkswirtschaftliche Kosten (Fördergelder)", value=f"{kosten_volk_jahr:,.2f} €/Jahr")
+            st.metric(label="Volkswirtschaftlicher Netto-Nutzen / Jahr", value=f"{netto_volk_jahr:,.2f} €/Jahr")
+            st.metric(label="Förderkosten pro Tonne CO₂ (Volkswirtschaft)", value=f"{kosten_pro_t_volk:,.2f} € / t CO₂")
+
         if bewirtschaftung == "Paludi-PV":
             strom_erzeugung_mwh = flaechen_groesse * PV_STROM_MWH_HA.get(bundesland, 450.0)
             st.info(
@@ -2848,6 +3191,7 @@ with tab2:
     co2_erloes_beccs = co2_abgeschieden * co2_preis
     gewinn_verlust_beccs = co2_erloes_beccs - gesamtkosten_jahr_beccs
     beccs_volk_kosten_jahr = gesamtkosten_jahr_beccs * 0.4
+    beccs_volk_erloes_jahr = co2_abgeschieden * co2_schadenskosten_satz
 
     st.markdown("---")
     col1, col2 = st.columns(2)
@@ -2862,9 +3206,10 @@ with tab3:
     st.header("📊 10-Jahres-Vergleich: Moor & BECCS")
     jahre = list(range(1, 11))
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=jahre, y=[netto_ertrag_moor * j for j in jahre], mode="lines", name="Moor: Erträge Bauern", line=dict(color="green", dash="dash")))
-    fig.add_trace(go.Scatter(x=jahre, y=[kosten_volk_jahr * j for j in jahre], mode="lines", name="Moor: Kosten Volkswirtschaft", line=dict(color="green", dash="solid")))
+    fig.add_trace(go.Scatter(x=jahre, y=[netto_ertrag_moor * j for j in jahre], mode="lines", name="Moor: Netto-Ertrag Bauern (inkl. Förderung)", line=dict(color="green", dash="dash")))
+    fig.add_trace(go.Scatter(x=jahre, y=[kosten_volk_jahr * j for j in jahre], mode="lines", name="Moor: Volkswirtsch. Kosten (Fördergelder)", line=dict(color="red", dash="solid")))
+    fig.add_trace(go.Scatter(x=jahre, y=[erloes_volk_jahr * j for j in jahre], mode="lines", name="Moor: Volkswirtsch. Erlöse (eingesp. CO₂-Folgen)", line=dict(color="green", dash="solid")))
     fig.add_trace(go.Scatter(x=jahre, y=[gesamtkosten_jahr_beccs * j for j in jahre], mode="lines", name="BECCS: Kosten Firma", line=dict(color="blue", dash="dash")))
-    fig.add_trace(go.Scatter(x=jahre, y=[beccs_volk_kosten_jahr * j for j in jahre], mode="lines", name="BECCS: Kosten Volkswirtschaft", line=dict(color="blue", dash="solid")))
+    fig.add_trace(go.Scatter(x=jahre, y=[beccs_volk_erloes_jahr * j for j in jahre], mode="lines", name="BECCS: Volkswirtsch. Erlöse (eingesp. CO₂-Folgen)", line=dict(color="blue", dash="solid")))
     fig.update_layout(title="Entwicklung über 10 Jahre (€)", xaxis_title="Jahre", yaxis_title="Euro (€)", template="plotly_white")
     st.plotly_chart(fig, use_container_width=True)
