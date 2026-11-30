@@ -3,158 +3,278 @@ import plotly.graph_objects as go
 
 st.set_page_config(page_title="Klima- & Berechnungs-Hub", layout="wide")
 
+if "nachtmodus" not in st.session_state:
+    st.session_state.nachtmodus = True
+if "moor_step" not in st.session_state:
+    st.session_state.moor_step = 0
 
-def apply_custom_design():
-    st.markdown(
-        """
-        <style>
-        /* Grundlayout & Header */
-        .main .block-container {
-            padding-top: 1.5rem;
-            padding-bottom: 2.5rem;
+
+def toggle_nachtmodus():
+    st.session_state.nachtmodus = not st.session_state.nachtmodus
+
+
+def get_theme_palette(dark: bool) -> dict:
+    if dark:
+        return {
+            "app_bg": "#000000",
+            "text": "#f8fafc",
+            "muted": "#94a3b8",
+            "card_bg": "#0b0f19",
+            "card_bg_alt": "#020617",
+            "border": "#1e293b",
+            "border_hover": "#3b82f6",
+            "hero_bg": "linear-gradient(120deg, #022c22 0%, #0f172a 55%, #1e3a8a 100%)",
+            "hero_sub": "#cbd5e1",
+            "step_active_bg": "#052e16",
+            "step_active_border": "#10b981",
+            "step_active_num": "#34d399",
+            "step_done_bg": "#082f49",
+            "step_done_border": "#38bdf8",
+            "step_done_num": "#38bdf8",
+            "green_hint": "#4ade80",
+            "pegel_bg": "linear-gradient(180deg, #091326 0%, #0b0f19 100%)",
+            "pegel_border": "#1e3a8a",
+            "pegel_title": "#93c5fd",
+            "pegel_sub": "#cbd5e1",
+            "pegel_box_bg": "#020617",
+            "pegel_box_border": "#334155",
+            "pegel_water_bg": "#0c4a6e",
+            "pegel_tick_pos": "#f8fafc",
+            "pegel_tick_neg": "#f87171",
+            "pegel_band_bg": "rgba(37, 99, 235, 0.34)",
+            "pegel_band_border": "#3b82f6",
+            "pegel_badge_bg": "#2563eb",
+            "pegel_zero_line": "#f87171",
+            "plotly_template": "plotly_dark",
+            "plotly_paper": "#000000",
+            "plotly_plot": "#0b0f19",
         }
-        .hero-banner {
-            background: linear-gradient(120deg, #064e3b 0%, #0f766e 52%, #1d4ed8 100%);
+    return {
+        "app_bg": "#ffffff",
+        "text": "#0f172a",
+        "muted": "#475569",
+        "card_bg": "#ffffff",
+        "card_bg_alt": "#f8fafc",
+        "border": "#e2e8f0",
+        "border_hover": "#3b82f6",
+        "hero_bg": "linear-gradient(120deg, #064e3b 0%, #0f766e 52%, #1d4ed8 100%)",
+        "hero_sub": "#f1f5f9",
+        "step_active_bg": "#ecfdf5",
+        "step_active_border": "#10b981",
+        "step_active_num": "#047857",
+        "step_done_bg": "#f0f9ff",
+        "step_done_border": "#38bdf8",
+        "step_done_num": "#0369a1",
+        "green_hint": "#15803d",
+        "pegel_bg": "linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%)",
+        "pegel_border": "#93c5fd",
+        "pegel_title": "#1e3a8a",
+        "pegel_sub": "#1e40af",
+        "pegel_box_bg": "#ffffff",
+        "pegel_box_border": "#cbd5e1",
+        "pegel_water_bg": "#e0f2fe",
+        "pegel_tick_pos": "#111827",
+        "pegel_tick_neg": "#dc2626",
+        "pegel_band_bg": "rgba(37, 99, 235, 0.32)",
+        "pegel_band_border": "#1d4ed8",
+        "pegel_badge_bg": "#1d4ed8",
+        "pegel_zero_line": "#dc2626",
+        "plotly_template": "plotly_white",
+        "plotly_paper": "#ffffff",
+        "plotly_plot": "#ffffff",
+    }
+
+
+def apply_custom_design(p: dict):
+    st.markdown(
+        f"""
+        <style>
+        /* Grundlayout, schwarzer Nachtmodus & Header */
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"] {{
+            background-color: {p["app_bg"]} !important;
+            color: {p["text"]} !important;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }}
+        .main .block-container {{
+            padding-top: 1.25rem;
+            padding-bottom: 2.5rem;
+        }}
+
+        /* Mini-Button für Nachtmodus / Tagmodus oben rechts */
+        div[data-testid="stButton"] > button[kind="secondary"] {{
+            padding: 0.2rem 0.65rem !important;
+            min-height: 1.9rem !important;
+            font-size: 0.78rem !important;
+            font-weight: 600 !important;
+            border-radius: 999px !important;
+            background: {p["card_bg"]} !important;
+            color: {p["text"]} !important;
+            border: 1px solid {p["border"]} !important;
+            white-space: nowrap !important;
+        }}
+        div[data-testid="stButton"] > button[kind="secondary"]:hover {{
+            border-color: {p["border_hover"]} !important;
+        }}
+
+        .hero-banner {{
+            background: {p["hero_bg"]};
             color: #ffffff;
             padding: 20px 24px;
             border-radius: 16px;
+            margin-top: 6px;
             margin-bottom: 18px;
-            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.16);
-        }
-        .hero-banner h1 {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35);
+        }}
+        .hero-banner h1 {{
             margin: 0 0 4px 0;
             font-size: 1.75rem;
             font-weight: 800;
             letter-spacing: -0.02em;
-        }
-        .hero-banner p {
+            color: #ffffff;
+        }}
+        .hero-banner p {{
             margin: 0;
             font-size: 0.94rem;
-            opacity: 0.92;
-        }
+            color: {p["hero_sub"]};
+            opacity: 0.94;
+        }}
 
         /* Stepper-Fortschrittsleiste */
-        .stepper-wrap {
+        .stepper-wrap {{
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 10px;
             margin: 10px 0 18px 0;
-        }
-        .step-card {
-            background: #f8fafc;
-            border: 1.5px solid #e2e8f0;
+        }}
+        .step-card {{
+            background: {p["card_bg"]};
+            border: 1.5px solid {p["border"]};
             border-radius: 12px;
             padding: 10px 14px;
             transition: all 0.22s ease;
-        }
-        .step-card.active {
-            background: #ecfdf5;
-            border-color: #10b981;
-            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.14);
-        }
-        .step-card.done {
-            background: #f0f9ff;
-            border-color: #38bdf8;
-        }
-        .step-num {
+        }}
+        .step-card.active {{
+            background: {p["step_active_bg"]};
+            border-color: {p["step_active_border"]};
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.16);
+        }}
+        .step-card.done {{
+            background: {p["step_done_bg"]};
+            border-color: {p["step_done_border"]};
+        }}
+        .step-num {{
             font-size: 0.72rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.04em;
-            color: #64748b;
-        }
-        .step-card.active .step-num { color: #047857; }
-        .step-card.done .step-num { color: #0369a1; }
-        .step-title {
+            color: {p["muted"]};
+        }}
+        .step-card.active .step-num {{ color: {p["step_active_num"]}; }}
+        .step-card.done .step-num {{ color: {p["step_done_num"]}; }}
+        .step-title {{
             font-size: 0.9rem;
             font-weight: 700;
-            color: #0f172a;
+            color: {p["text"]};
             margin-top: 2px;
-        }
+        }}
 
         /* Metric-Karten mit Hover */
-        div[data-testid="stMetric"] {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
+        div[data-testid="stMetric"] {{
+            background: {p["card_bg"]};
+            border: 1px solid {p["border"]};
             border-radius: 14px;
             padding: 14px 16px;
-            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
             transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
-        }
-        div[data-testid="stMetric"]:hover {
+        }}
+        div[data-testid="stMetric"]:hover {{
             transform: translateY(-2px);
-            box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08);
-            border-color: #93c5fd;
-        }
+            box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+            border-color: {p["border_hover"]};
+        }}
 
         /* Hover-Zoom-Bildkarten */
-        .hover-img-card {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
+        .hover-img-card {{
+            background: {p["card_bg"]};
+            border: 1px solid {p["border"]};
             border-radius: 14px;
             overflow: hidden;
-            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
             transition: box-shadow 0.25s ease, border-color 0.25s ease;
             margin-bottom: 12px;
-        }
-        .hover-img-card:hover {
-            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.14);
-            border-color: #3b82f6;
-        }
-        .hover-img-box {
+        }}
+        .hover-img-card:hover {{
+            box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
+            border-color: {p["border_hover"]};
+        }}
+        .hover-img-box {{
             width: 100%;
             height: 175px;
             overflow: hidden;
             position: relative;
-            background: #0f172a;
-        }
+            background: {p["card_bg_alt"]};
+        }}
         .hover-img-box img,
-        .hover-img-box svg {
+        .hover-img-box svg {{
             width: 100%;
             height: 100%;
             object-fit: cover;
             display: block;
             transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-        }
+        }}
         .hover-img-card:hover .hover-img-box img,
-        .hover-img-card:hover .hover-img-box svg {
+        .hover-img-card:hover .hover-img-box svg {{
             transform: scale(1.07);
-        }
-        .hover-img-caption {
+        }}
+        .hover-img-caption {{
             padding: 10px 14px;
-            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-        }
-        .hover-img-title {
+            background: {p["card_bg"]};
+        }}
+        .hover-img-title {{
             font-size: 0.9rem;
             font-weight: 700;
-            color: #0f172a;
+            color: {p["text"]};
             margin: 0;
-        }
-        .hover-img-sub {
+        }}
+        .hover-img-sub {{
             font-size: 0.78rem;
-            color: #475569;
+            color: {p["muted"]};
             margin: 2px 0 0 0;
-        }
+        }}
 
         /* Pegel-Container Hover */
-        .pegel-panel {
-            background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%);
-            border: 1.5px solid #93c5fd;
+        .pegel-panel {{
+            background: {p["pegel_bg"]};
+            border: 1.5px solid {p["pegel_border"]};
             border-radius: 14px;
             padding: 16px 20px;
             margin: 10px 0 16px 0;
-            box-shadow: 0 4px 14px rgba(29, 78, 216, 0.07);
+            box-shadow: 0 4px 14px rgba(29, 78, 216, 0.14);
             transition: transform 0.22s ease, box-shadow 0.22s ease;
-        }
-        .pegel-panel:hover {
+        }}
+        .pegel-panel:hover {{
             transform: translateY(-1px);
-            box-shadow: 0 10px 24px rgba(29, 78, 216, 0.13);
-        }
+            box-shadow: 0 10px 24px rgba(29, 78, 216, 0.22);
+        }}
         </style>
         """,
         unsafe_allow_html=True,
     )
 
+
+palette = get_theme_palette(st.session_state.nachtmodus)
+apply_custom_design(palette)
+
+# Mini-Button oben rechts zum Umschalten zwischen Nachtmodus und Tagmodus
+_, mini_btn_col = st.columns([9, 1])
+with mini_btn_col:
+    st.button(
+        "☀️ Tagmodus" if st.session_state.nachtmodus else "🌙 Nachtmodus",
+        key="mini_nachtmodus_btn",
+        on_click=toggle_nachtmodus,
+    )
 
 BILD_DATEN = {
     "moor_start": ("Moor & Klimaschutz", "Wiedervernässung, CO₂-Bindung & Paludikultur", "#065f46", "#1d4ed8", "🌿"),
@@ -226,7 +346,6 @@ def render_stepper(current_step: int):
     st.markdown(f'<div class="stepper-wrap">{"".join(cards)}</div>', unsafe_allow_html=True)
 
 
-apply_custom_design()
 st.markdown(
     """
     <div class="hero-banner">
@@ -236,9 +355,6 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-
-if "moor_step" not in st.session_state:
-    st.session_state.moor_step = 0
 
 
 def go_to_start():
@@ -270,15 +386,15 @@ def format_radio_option(opt, beste_opt, aktiv):
     return opt
 
 
-def render_kleinen_gruenen_hinweis(beste_opt, aktiv):
+def render_kleinen_gruenen_hinweis(beste_opt, aktiv, p: dict):
     if aktiv and beste_opt is not None:
         st.markdown(
-            f"<div style='color:#15803d; font-size:0.78rem; line-height:1.1; margin-top:-0.65rem; margin-bottom:0.55rem;'>{beste_opt}</div>",
+            f"<div style='color:{p['green_hint']}; font-size:0.78rem; line-height:1.1; margin-top:-0.65rem; margin-bottom:0.55rem;'>{beste_opt}</div>",
             unsafe_allow_html=True,
         )
 
 
-def opt_selectbox(label, options, key, aktiv, beste_opt=None, index=None, format_func=None, beste_label=None):
+def opt_selectbox(label, options, key, aktiv, p: dict, beste_opt=None, index=None, format_func=None, beste_label=None):
     default_idx = 0
     if index is not None:
         default_idx = min(index, max(0, len(options) - 1))
@@ -289,7 +405,7 @@ def opt_selectbox(label, options, key, aktiv, beste_opt=None, index=None, format
         kwargs["format_func"] = format_func
     val = st.selectbox(label, options, **kwargs)
     anzeige = beste_label if beste_label is not None else beste_opt
-    render_kleinen_gruenen_hinweis(anzeige, aktiv)
+    render_kleinen_gruenen_hinweis(anzeige, aktiv, p)
     return val
 
 
@@ -315,7 +431,7 @@ def wasserstand_mittelwert(bewirtschaftung):
     return int(round((w_min + w_max) / 2))
 
 
-def render_wasserstand_pegel_skala(bewirtschaftung, w_min, w_max):
+def render_wasserstand_pegel_skala(bewirtschaftung, w_min, w_max, p: dict):
     skala_min = -100
     skala_max = 50
     gesamt_spanne = skala_max - skala_min  # 150 cm
@@ -329,7 +445,7 @@ def render_wasserstand_pegel_skala(bewirtschaftung, w_min, w_max):
         top_pct = ((skala_max - val) / gesamt_spanne) * 100.0
         ist_null = val == 0
         ist_positiv = val > 0
-        farbe = "#111827" if (ist_positiv or ist_null) else "#dc2626"
+        farbe = p["pegel_tick_pos"] if (ist_positiv or ist_null) else p["pegel_tick_neg"]
         schrift = "700" if ist_null else "600"
         label_txt = "0 cm (Flur)" if ist_null else f"{val:+d} cm"
         strich_w = "18px" if ist_null else "11px"
@@ -344,33 +460,33 @@ def render_wasserstand_pegel_skala(bewirtschaftung, w_min, w_max):
 
     html = (
         f'<div class="pegel-panel">'
-        f'<div style="font-weight:700; color:#1e3a8a; font-size:0.98rem; margin-bottom:2px;">'
+        f'<div style="font-weight:700; color:{p["pegel_title"]}; font-size:0.98rem; margin-bottom:2px;">'
         f'💧 Zulässiger Wasserstand für „{bewirtschaftung}“: {w_min:+d} cm bis {w_max:+d} cm'
         f'</div>'
-        f'<div style="font-size:0.84rem; color:#1e40af; margin-bottom:12px;">'
+        f'<div style="font-size:0.84rem; color:{p["pegel_sub"]}; margin-bottom:12px;">'
         f'Hinweis: In diesem Bereich darf der Wasserstand relativ zur Geländeoberkante (0 cm) liegen.'
         f'</div>'
         f'<div style="display:flex; align-items:stretch; gap:18px; max-width:520px;">'
         f'<div style="width:95px; height:250px; position:relative; display:flex; flex-direction:column; justify-content:space-between; align-items:center; font-size:0.78rem; font-weight:700;">'
-        f'<div style="height:{null_linie_top:.2f}%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#111827;">'
+        f'<div style="height:{null_linie_top:.2f}%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:{p["pegel_tick_pos"]};">'
         f'<div style="font-size:1.35rem; line-height:1;">⬆</div>'
         f'<div>über Flur</div>'
         f'</div>'
-        f'<div style="height:{100.0 - null_linie_top:.2f}%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#dc2626;">'
+        f'<div style="height:{100.0 - null_linie_top:.2f}%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:{p["pegel_tick_neg"]};">'
         f'<div style="font-size:1.35rem; line-height:1;">⬇</div>'
         f'<div>unter Flur</div>'
         f'</div>'
         f'</div>'
-        f'<div style="flex:1; height:250px; position:relative; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden;">'
-        f'<div style="position:absolute; top:{null_linie_top:.2f}%; bottom:0; left:0; right:0; background:#e0f2fe;"></div>'
-        f'<div style="position:absolute; top:{bereich_top:.2f}%; height:{bereich_height:.2f}%; left:0; right:0; background:rgba(37, 99, 235, 0.32); border-top:2px solid #1d4ed8; border-bottom:2px solid #1d4ed8; display:flex; align-items:center; justify-content:flex-end; padding-right:12px;">'
-        f'<span style="background:#1d4ed8; color:#ffffff; font-size:0.78rem; font-weight:700; padding:3px 9px; border-radius:999px; box-shadow:0 1px 2px rgba(0,0,0,0.15);">'
+        f'<div style="flex:1; height:250px; position:relative; background:{p["pegel_box_bg"]}; border:1px solid {p["pegel_box_border"]}; border-radius:8px; overflow:hidden;">'
+        f'<div style="position:absolute; top:{null_linie_top:.2f}%; bottom:0; left:0; right:0; background:{p["pegel_water_bg"]};"></div>'
+        f'<div style="position:absolute; top:{bereich_top:.2f}%; height:{bereich_height:.2f}%; left:0; right:0; background:{p["pegel_band_bg"]}; border-top:2px solid {p["pegel_band_border"]}; border-bottom:2px solid {p["pegel_band_border"]}; display:flex; align-items:center; justify-content:flex-end; padding-right:12px;">'
+        f'<span style="background:{p["pegel_badge_bg"]}; color:#ffffff; font-size:0.78rem; font-weight:700; padding:3px 9px; border-radius:999px; box-shadow:0 1px 2px rgba(0,0,0,0.15);">'
         f'{w_min:+d} bis {w_max:+d} cm'
         f'</span>'
         f'</div>'
-        f'<div style="position:absolute; top:{null_linie_top:.2f}%; left:0; right:0; border-top:2px dashed #dc2626; z-index:2;"></div>'
-        f'<div style="position:absolute; top:0; bottom:0; left:10px; width:10px; border-left:1px solid #94a3b8; border-right:1px solid #94a3b8; background:repeating-linear-gradient(to bottom, #111827 0px, #111827 8px, #ffffff 8px, #ffffff 16px); opacity:0.85;"></div>'
-        f'<div style="position:absolute; top:{null_linie_top:.2f}%; bottom:0; left:10px; width:10px; border-left:1px solid #94a3b8; border-right:1px solid #94a3b8; background:repeating-linear-gradient(to bottom, #dc2626 0px, #dc2626 8px, #ffffff 8px, #ffffff 16px);"></div>'
+        f'<div style="position:absolute; top:{null_linie_top:.2f}%; left:0; right:0; border-top:2px dashed {p["pegel_zero_line"]}; z-index:2;"></div>'
+        f'<div style="position:absolute; top:0; bottom:0; left:10px; width:10px; border-left:1px solid #94a3b8; border-right:1px solid #94a3b8; background:repeating-linear-gradient(to bottom, {p["pegel_tick_pos"]} 0px, {p["pegel_tick_pos"]} 8px, {p["pegel_box_bg"]} 8px, {p["pegel_box_bg"]} 16px); opacity:0.85;"></div>'
+        f'<div style="position:absolute; top:{null_linie_top:.2f}%; bottom:0; left:10px; width:10px; border-left:1px solid #94a3b8; border-right:1px solid #94a3b8; background:repeating-linear-gradient(to bottom, {p["pegel_tick_neg"]} 0px, {p["pegel_tick_neg"]} 8px, {p["pegel_box_bg"]} 8px, {p["pegel_box_bg"]} 16px);"></div>'
         f'<div style="position:absolute; top:0; bottom:0; left:20px; right:0; z-index:3;">{ticks_html}</div>'
         f'</div>'
         f'</div>'
@@ -750,7 +866,7 @@ def max_netto_fuer_tierhaltung_teilbaum(
     return bester_netto if bester_netto is not None else 0.0
 
 
-def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, moor_typ="Weiß ich nicht", aktiv=True):
+def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, p: dict, moor_typ="Weiß ich nicht", aktiv=True):
     erlaubte_einstiege = tierhaltung_optionen_fuer_moortyp(moor_typ)
     beste_einstieg, _ = beste_option_ermitteln(
         erlaubte_einstiege,
@@ -763,6 +879,7 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, moor_typ="We
         erlaubte_einstiege,
         key=f"{prefix}_einstieg_art_{moor_typ}",
         aktiv=aktiv,
+        p=p,
         beste_opt=beste_einstieg,
     )
     tier_val = einstieg_val
@@ -807,6 +924,7 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, moor_typ="We
         hs_opts,
         key=f"{prefix}_haltung_{einstieg_val}_{moor_typ}",
         aktiv=aktiv,
+        p=p,
         beste_opt=beste_hs,
     )
     pz_opts = ["Fleisch", "Zucht"]
@@ -2751,7 +2869,7 @@ with tab1:
             )
             w_min_sel, w_max_sel = WASSERSTAND_BEREICHE.get(bew_tmp, (-20, 0))
             wasserstand_tmp = wasserstand_mittelwert(bew_tmp)
-            render_wasserstand_pegel_skala(bew_tmp, w_min_sel, w_max_sel)
+            render_wasserstand_pegel_skala(bew_tmp, w_min_sel, w_max_sel, palette)
         with col_s1_right:
             render_hover_bild(
                 bew_tmp,
@@ -2831,6 +2949,7 @@ with tab1:
                     det_opts,
                     key="input_schilf_etab_detail",
                     aktiv=True,
+                    p=palette,
                     beste_opt=beste_det,
                 )
 
@@ -2872,7 +2991,7 @@ with tab1:
         if bewirtschaftung == "Tierhaltung":
             verwertung_tmp = "Tierhaltung"
             th_res = render_tierhaltung_auswahl(
-                "direkt_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, moor_typ=moor_typ, aktiv=True
+                "direkt_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, palette, moor_typ=moor_typ, aktiv=True
             )
             tier_vermarktung_art_tmp = th_res["einstieg_art"]
             tier_art_tmp = th_res["tier_art"]
@@ -2914,6 +3033,7 @@ with tab1:
                 verw_opts,
                 key="sel_folge_schwarzerle",
                 aktiv=True,
+                p=palette,
                 beste_opt=beste_verw_se,
             )
             unter_folge_tmp = umtrieb_val
@@ -2952,6 +3072,7 @@ with tab1:
                 ernte_opts,
                 key=f"sel_ef_{bewirtschaftung.lower()}",
                 aktiv=True,
+                p=palette,
                 beste_opt=beste_ef,
             )
 
@@ -2972,6 +3093,7 @@ with tab1:
                 list(range(len(pfade))),
                 key=f"sel_pfad_{bewirtschaftung.lower()}",
                 aktiv=True,
+                p=palette,
                 beste_opt=beste_p_idx,
                 format_func=lambda idx: pfad_labels[idx],
                 beste_label=pfad_labels[beste_p_idx] if pfade else None,
@@ -3091,7 +3213,7 @@ with tab1:
                     )
             elif verwertung_tmp == "Tierhaltung":
                 th_res = render_tierhaltung_auswahl(
-                    "pv_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, moor_typ=moor_typ, aktiv=True
+                    "pv_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, palette, moor_typ=moor_typ, aktiv=True
                 )
                 tier_vermarktung_art_tmp = th_res["einstieg_art"]
                 tier_art_tmp = th_res["tier_art"]
@@ -3115,7 +3237,7 @@ with tab1:
             )
             if verwertung_tmp == "Tierhaltung":
                 th_res = render_tierhaltung_auswahl(
-                    "nasswiese_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, moor_typ=moor_typ, aktiv=True
+                    "nasswiese_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, palette, moor_typ=moor_typ, aktiv=True
                 )
                 tier_vermarktung_art_tmp = th_res["einstieg_art"]
                 tier_art_tmp = th_res["tier_art"]
@@ -3497,7 +3619,9 @@ with tab3:
         title="Kumulierte Entwicklung über 10 Jahre (€)",
         xaxis_title="Jahre",
         yaxis_title="Euro (€)",
-        template="plotly_white",
+        template=palette["plotly_template"],
+        paper_bgcolor=palette["plotly_paper"],
+        plot_bgcolor=palette["plotly_plot"],
         hovermode="x unified",
         legend=dict(orientation="h", yanchor="bottom", y=-0.32, xanchor="center", x=0.5),
     )
