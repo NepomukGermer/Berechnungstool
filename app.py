@@ -1,3 +1,4 @@
+
 import streamlit as st
 import plotly.graph_objects as go
 
@@ -34,6 +35,12 @@ def get_theme_palette(dark: bool) -> dict:
             "step_done_border": "#60a5fa",
             "step_done_num": "#93c5fd",
             "green_hint": "#4ade80",
+            "green_badge_bg": "#14532d",
+            "green_badge_border": "#22c55e",
+            "alert_info_bg": "#172538",
+            "alert_info_border": "#3b82f6",
+            "alert_success_bg": "#132a24",
+            "alert_success_border": "#10b981",
             "pegel_bg": "linear-gradient(180deg, #172236 0%, #1c212b 100%)",
             "pegel_border": "#475569",
             "pegel_title": "#bfdbfe",
@@ -54,10 +61,10 @@ def get_theme_palette(dark: bool) -> dict:
     return {
         "app_bg": "#ffffff",
         "text": "#0f172a",
-        "label_text": "#1e293b",
-        "muted": "#475569",
+        "label_text": "#0f172a",
+        "muted": "#334155",
         "card_bg": "#ffffff",
-        "card_bg_alt": "#f8fafc",
+        "card_bg_alt": "#f1f5f9",
         "input_bg": "#f8fafc",
         "border": "#cbd5e1",
         "border_hover": "#2563eb",
@@ -70,6 +77,12 @@ def get_theme_palette(dark: bool) -> dict:
         "step_done_border": "#38bdf8",
         "step_done_num": "#0369a1",
         "green_hint": "#15803d",
+        "green_badge_bg": "#dcfce7",
+        "green_badge_border": "#16a34a",
+        "alert_info_bg": "#eff6ff",
+        "alert_info_border": "#3b82f6",
+        "alert_success_bg": "#ecfdf5",
+        "alert_success_border": "#10b981",
         "pegel_bg": "linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%)",
         "pegel_border": "#93c5fd",
         "pegel_title": "#1e3a8a",
@@ -93,9 +106,16 @@ def apply_custom_design(p: dict):
     st.markdown(
         f"""
         <style>
+        :root {{
+            --text-color: {p["text"]} !important;
+            --background-color: {p["app_bg"]} !important;
+            --secondary-background-color: {p["card_bg"]} !important;
+        }}
+
         .stApp,
         [data-testid="stAppViewContainer"],
-        [data-testid="stHeader"] {{
+        [data-testid="stHeader"],
+        [data-testid="stMain"] {{
             background-color: {p["app_bg"]} !important;
             color: {p["text"]} !important;
             transition: background-color 0.25s ease, color 0.25s ease;
@@ -105,36 +125,73 @@ def apply_custom_design(p: dict):
             padding-bottom: 2.5rem;
         }}
 
+        /* Überschriften & Standardtexte explizit einfärben */
+        h1, h2, h3, h4, h5, h6,
+        [data-testid="stHeading"] *,
+        [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMarkdownContainer"] li,
+        [data-testid="stMarkdownContainer"] strong,
         [data-testid="stWidgetLabel"],
-        [data-testid="stWidgetLabel"] p,
-        [data-testid="stWidgetLabel"] label,
-        .stMarkdown p,
-        .stMarkdown li,
+        [data-testid="stWidgetLabel"] *,
+        [data-testid="stRadio"] label,
         [data-testid="stRadio"] label p,
-        [data-testid="stSelectbox"] label p,
-        [data-testid="stNumberInput"] label p,
-        [data-testid="stSlider"] label p {{
+        [data-testid="stRadio"] div[role="radiogroup"] label div {{
             color: {p["label_text"]} !important;
-            font-size: 0.95rem !important;
-            font-weight: 500 !important;
             opacity: 1 !important;
         }}
 
+        /* Streamlit Alert-Boxen (st.info / st.success) für Tag- und Nachtmodus */
+        [data-testid="stAlert"] {{
+            background-color: {p["alert_info_bg"]} !important;
+            border: 1px solid {p["alert_info_border"]} !important;
+            color: {p["text"]} !important;
+        }}
+        [data-testid="stAlert"] * {{
+            color: {p["text"]} !important;
+            opacity: 1 !important;
+        }}
+
+        /* Expander für Tag- und Nachtmodus */
+        [data-testid="stExpander"] {{
+            background-color: {p["card_bg"]} !important;
+            border: 1px solid {p["border"]} !important;
+            border-radius: 12px !important;
+        }}
+        [data-testid="stExpander"] summary,
+        [data-testid="stExpander"] summary *,
+        [data-testid="stExpanderDetails"] * {{
+            color: {p["text"]} !important;
+            opacity: 1 !important;
+        }}
+
+        /* Tabs für Tag- und Nachtmodus */
+        button[data-baseweb="tab"] {{
+            color: {p["muted"]} !important;
+        }}
+        button[data-baseweb="tab"][aria-selected="true"] {{
+            color: {p["text"]} !important;
+            font-weight: 700 !important;
+        }}
+
+        /* Inputs & Selectboxen */
         [data-testid="stSelectbox"] div[data-baseweb="select"] > div,
-        [data-testid="stNumberInput"] input {{
+        [data-testid="stNumberInput"] input,
+        [data-testid="stNumberInput"] div[data-baseweb="input"] {{
             background-color: {p["input_bg"]} !important;
             color: {p["text"]} !important;
             border-color: {p["border"]} !important;
         }}
         [data-testid="stSelectbox"] div[data-baseweb="select"] span,
         [data-testid="stSelectbox"] div[data-baseweb="select"] div,
-        [data-testid="stSelectbox"] svg {{
+        [data-testid="stSelectbox"] svg,
+        [data-testid="stNumberInput"] button {{
             color: {p["text"]} !important;
             fill: {p["text"]} !important;
             opacity: 1 !important;
         }}
         ul[data-baseweb="menu"],
-        ul[data-baseweb="menu"] li {{
+        ul[data-baseweb="menu"] li,
+        ul[data-baseweb="menu"] li * {{
             background-color: {p["card_bg"]} !important;
             color: {p["text"]} !important;
         }}
@@ -142,20 +199,27 @@ def apply_custom_design(p: dict):
             background-color: {p["input_bg"]} !important;
         }}
 
+        /* Grüner Empfehlungs-Hinweis unter Dropdowns & Radios */
         .green-opt-hint {{
+            display: inline-block;
+            background-color: {p["green_badge_bg"]} !important;
+            border: 1px solid {p["green_badge_border"]} !important;
             color: {p["green_hint"]} !important;
-            font-size: 0.86rem !important;
+            padding: 3px 10px !important;
+            border-radius: 8px !important;
+            font-size: 0.85rem !important;
             font-weight: 700 !important;
-            line-height: 1.3 !important;
-            margin-top: -0.5rem !important;
-            margin-bottom: 0.65rem !important;
+            line-height: 1.35 !important;
+            margin-top: -0.35rem !important;
+            margin-bottom: 0.75rem !important;
             opacity: 1 !important;
         }}
 
+        /* Buttons */
         div[data-testid="stButton"] > button[kind="secondary"] {{
-            padding: 0.2rem 0.65rem !important;
-            min-height: 1.9rem !important;
-            font-size: 0.78rem !important;
+            padding: 0.25rem 0.75rem !important;
+            min-height: 2.0rem !important;
+            font-size: 0.8rem !important;
             font-weight: 600 !important;
             border-radius: 999px !important;
             background: {p["card_bg"]} !important;
@@ -163,33 +227,38 @@ def apply_custom_design(p: dict):
             border: 1px solid {p["border"]} !important;
             white-space: nowrap !important;
         }}
+        div[data-testid="stButton"] > button[kind="secondary"] * {{
+            color: {p["text"]} !important;
+        }}
         div[data-testid="stButton"] > button[kind="secondary"]:hover {{
             border-color: {p["border_hover"]} !important;
         }}
 
+        /* Hero-Banner behält weiße Schrift auf dunklem Farbverlauf */
         .hero-banner {{
             background: {p["hero_bg"]};
-            color: #ffffff;
+            color: #ffffff !important;
             padding: 20px 24px;
             border-radius: 16px;
             margin-top: 6px;
             margin-bottom: 18px;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25);
         }}
         .hero-banner h1 {{
             margin: 0 0 4px 0;
             font-size: 1.75rem;
             font-weight: 800;
             letter-spacing: -0.02em;
-            color: #ffffff;
+            color: #ffffff !important;
         }}
         .hero-banner p {{
             margin: 0;
             font-size: 0.94rem;
-            color: {p["hero_sub"]};
+            color: {p["hero_sub"]} !important;
             opacity: 0.96;
         }}
 
+        /* Stepper-Karten */
         .stepper-wrap {{
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -197,83 +266,85 @@ def apply_custom_design(p: dict):
             margin: 10px 0 18px 0;
         }}
         .step-card {{
-            background: {p["card_bg"]};
-            border: 1.5px solid {p["border"]};
+            background: {p["card_bg"]} !important;
+            border: 1.5px solid {p["border"]} !important;
             border-radius: 12px;
             padding: 10px 14px;
             transition: all 0.22s ease;
         }}
         .step-card.active {{
-            background: {p["step_active_bg"]};
-            border-color: {p["step_active_border"]};
+            background: {p["step_active_bg"]} !important;
+            border-color: {p["step_active_border"]} !important;
             box-shadow: 0 4px 12px rgba(16, 185, 129, 0.16);
         }}
         .step-card.done {{
-            background: {p["step_done_bg"]};
-            border-color: {p["step_done_border"]};
+            background: {p["step_done_bg"]} !important;
+            border-color: {p["step_done_border"]} !important;
         }}
         .step-num {{
             font-size: 0.75rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.04em;
-            color: {p["muted"]};
+            color: {p["muted"]} !important;
         }}
-        .step-card.active .step-num {{ color: {p["step_active_num"]}; }}
-        .step-card.done .step-num {{ color: {p["step_done_num"]}; }}
+        .step-card.active .step-num {{ color: {p["step_active_num"]} !important; }}
+        .step-card.done .step-num {{ color: {p["step_done_num"]} !important; }}
         .step-title {{
             font-size: 0.92rem;
             font-weight: 700;
-            color: {p["text"]};
+            color: {p["text"]} !important;
             margin-top: 2px;
         }}
 
+        /* Metric-Kacheln: ALLE inneren Elemente strikt einfärben */
         div[data-testid="stMetric"] {{
-            background: {p["card_bg"]} !important;
+            background-color: {p["card_bg"]} !important;
             border: 1.5px solid {p["border"]} !important;
             border-radius: 14px;
             padding: 15px 18px;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10);
             transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
         }}
         div[data-testid="stMetric"]:hover {{
             transform: translateY(-2px);
-            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
             border-color: {p["border_hover"]} !important;
         }}
         div[data-testid="stMetric"] [data-testid="stMetricLabel"],
-        div[data-testid="stMetric"] [data-testid="stMetricLabel"] p {{
+        div[data-testid="stMetric"] [data-testid="stMetricLabel"] * {{
             color: {p["muted"]} !important;
             font-size: 0.92rem !important;
             font-weight: 600 !important;
             opacity: 1 !important;
         }}
         div[data-testid="stMetric"] [data-testid="stMetricValue"],
-        div[data-testid="stMetric"] [data-testid="stMetricValue"] div {{
+        div[data-testid="stMetric"] [data-testid="stMetricValue"] * {{
             color: {p["text"]} !important;
             font-size: 1.55rem !important;
             font-weight: 800 !important;
             opacity: 1 !important;
         }}
         div[data-testid="stMetric"] [data-testid="stMetricDelta"],
-        div[data-testid="stMetric"] [data-testid="stMetricDelta"] div {{
+        div[data-testid="stMetric"] [data-testid="stMetricDelta"] * {{
             color: {p["green_hint"]} !important;
             font-weight: 700 !important;
             opacity: 1 !important;
         }}
 
+        /* Bildkarten */
         .hover-img-card {{
-            background: {p["card_bg"]};
-            border: 1px solid {p["border"]};
+            background: {p["card_bg"]} !important;
+            border: 1px solid {p["border"]} !important;
             border-radius: 14px;
             overflow: hidden;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
             transition: box-shadow 0.25s ease, border-color 0.25s ease;
             margin-bottom: 12px;
         }}
         .hover-img-card:hover {{
-            box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
-            border-color: {p["border_hover"]};
+            box-shadow: 0 12px 26px rgba(0, 0, 0, 0.22);
+            border-color: {p["border_hover"]} !important;
         }}
         .hover-img-box {{
             width: 100%;
@@ -296,17 +367,17 @@ def apply_custom_design(p: dict):
         }}
         .hover-img-caption {{
             padding: 10px 14px;
-            background: {p["card_bg"]};
+            background: {p["card_bg"]} !important;
         }}
         .hover-img-title {{
             font-size: 0.92rem;
             font-weight: 700;
-            color: {p["text"]};
+            color: {p["text"]} !important;
             margin: 0;
         }}
         .hover-img-sub {{
             font-size: 0.8rem;
-            color: {p["muted"]};
+            color: {p["muted"]} !important;
             margin: 2px 0 0 0;
         }}
 
@@ -446,14 +517,14 @@ def beste_option_ermitteln(optionen, bewertungs_fn):
 
 def format_radio_option(opt, beste_opt, aktiv):
     if aktiv and opt == beste_opt:
-        return f":green[{opt}]"
+        return f"{opt}  ★ (Höchster Erlös)"
     return opt
 
 
 def render_kleinen_gruenen_hinweis(beste_opt, aktiv, p: dict):
     if aktiv and beste_opt is not None:
         st.markdown(
-            f"<div class='green-opt-hint' style='color:{p['green_hint']} !important;'>{beste_opt}</div>",
+            f"<div class='green-opt-hint'>★ Beste Option: {beste_opt}</div>",
             unsafe_allow_html=True,
         )
 
@@ -953,6 +1024,7 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, p: dict, moo
         format_func=lambda opt: format_radio_option(opt, beste_vns_wahl, aktiv),
         key=f"{prefix}_mit_vns_{moor_typ}",
     )
+    render_kleinen_gruenen_hinweis(beste_vns_wahl, aktiv, p)
     mit_vns_val = vns_wahl_str == "Ja"
 
     hs_opts = tierhaltung_haltungssysteme_fuer(einstieg_val)
@@ -1000,6 +1072,7 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, p: dict, moo
         format_func=lambda opt: format_radio_option(opt, beste_pz, aktiv),
         key=f"{prefix}_produktionsziel_{moor_typ}",
     )
+    render_kleinen_gruenen_hinweis(beste_pz, aktiv, p)
     vns_label = " + Vertragsnaturschutz" if mit_vns_val else ""
     folge_label = f"{tier_val}{vns_label} – {hs_val} – {pz_val}"
     return {
@@ -2490,6 +2563,27 @@ def berechne_seggen_kosten_und_erloes(
     }
 
 
+def max_netto_fuer_seggen_teilbaum(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    kaufkosten_gesamt,
+    etab_art=None,
+    folge=None,
+    moor_typ="Weiß ich nicht",
+):
+    etab_liste = [etab_art] if etab_art is not None else ["Natürliche Sukzession", "Saat", "Anpflanzung"]
+    folge_liste = [folge] if folge is not None else list(SEGGEN_VERWERTUNG_BASIS.keys())
+    bester = None
+    for ea in etab_liste:
+        for f in folge_liste:
+            netto = berechne_seggen_kosten_und_erloes(
+                flaechen_groesse, bisherige_ertraege_pro_ha, ea, f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt, moor_typ=moor_typ
+            )["netto_gesamt"]
+            if bester is None or netto > bester:
+                bester = netto
+    return bester if bester is not None else 0.0
+
+
 TORFMOOS_STANDORTE = {
     "Abgetrocknetes Moor": {
         "etab_ha": 9000.0,
@@ -2605,6 +2699,40 @@ def berechne_torfmoos_kosten_und_erloes(
         "erloes_ha": erloes_basis,
         "netto_gesamt": netto_gesamt,
     }
+
+
+def max_netto_fuer_torfmoos_teilbaum(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    kaufkosten_gesamt,
+    standort=None,
+    verwertung=None,
+    mit_sonnentau=None,
+):
+    st_liste = [standort] if standort is not None else list(TORFMOOS_STANDORTE.keys())
+    v_liste = (
+        [verwertung]
+        if verwertung is not None
+        else [
+            "Kultursubstrate herstellen (Weißtorf)",
+            "Kultursubstrate herstellen (Orchideenzucht)",
+            "Saatgut ernten",
+            "Verbands- & Hygieneartikel",
+            "Absorptionsmittel & Wasserfilter",
+            "Gartenbau-Substrat",
+        ]
+    )
+    s_liste = [mit_sonnentau] if mit_sonnentau is not None else ["Nein", "Ja"]
+    bester = None
+    for st_item in st_liste:
+        for v_item in v_liste:
+            for s_item in s_liste:
+                netto = berechne_torfmoos_kosten_und_erloes(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, st_item, v_item, s_item, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt
+                )["netto_gesamt"]
+                if bester is None or netto > bester:
+                    bester = netto
+    return bester if bester is not None else 0.0
 
 
 PV_STROM_MWH_HA = {
@@ -2741,6 +2869,58 @@ def berechne_nasswiese_biomasse_kosten_und_erloes(
     }
 
 
+def max_netto_fuer_nasswiese_teilbaum(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    kaufkosten_gesamt,
+    verwertung=None,
+    folge=None,
+    moor_typ="Weiß ich nicht",
+):
+    kat_liste = [verwertung] if verwertung is not None else ["Tierhaltung", "Landwirtschaftliche Nutzung", "Stoffliche und industrielle Verwertung", "Energetische Verwertung"]
+    bester = None
+    for kat in kat_liste:
+        if kat == "Tierhaltung":
+            netto = max_netto_fuer_tierhaltung_teilbaum(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, moor_typ=moor_typ)
+            if bester is None or netto > bester:
+                bester = netto
+        else:
+            for e in NASSWIESE_PFADE.get(kat, []):
+                if folge is not None and e[0] != folge:
+                    continue
+                netto = berechne_nasswiese_biomasse_kosten_und_erloes(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, kat, e[0], e[1], "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt, moor_typ=moor_typ
+                )["netto_gesamt"]
+                if bester is None or netto > bester:
+                    bester = netto
+    return bester if bester is not None else 0.0
+
+
+def max_netto_fuer_bewirtschaftung(bew, flaeche, ertrag, kaufkosten, moor_typ="Weiß ich nicht"):
+    if bew == "Tierhaltung":
+        return max_netto_fuer_tierhaltung_teilbaum(flaeche, ertrag, kaufkosten, moor_typ=moor_typ)
+    if bew == "Schwarzerle":
+        return max_netto_fuer_schwarzerle_teilbaum(flaeche, ertrag, kaufkosten, moor_typ=moor_typ)
+    if bew == "Rohrglanzgras":
+        return max_netto_fuer_rohrglanzgras_teilbaum(flaeche, ertrag, kaufkosten, moor_typ=moor_typ)
+    if bew == "Schilf":
+        return max_netto_fuer_schilf_teilbaum(flaeche, ertrag, kaufkosten, moor_typ=moor_typ)
+    if bew == "Rohrkolben":
+        return max_netto_fuer_rohrkolben_teilbaum(flaeche, ertrag, kaufkosten, moor_typ=moor_typ)
+    if bew == "Seggen":
+        return max_netto_fuer_seggen_teilbaum(flaeche, ertrag, kaufkosten, moor_typ=moor_typ)
+    if bew == "Torfmoos":
+        return max_netto_fuer_torfmoos_teilbaum(flaeche, ertrag, kaufkosten)
+    if bew == "Nasswiese":
+        return max_netto_fuer_nasswiese_teilbaum(flaeche, ertrag, kaufkosten, moor_typ=moor_typ)
+    if bew == "Paludi-PV":
+        return max(
+            max_netto_fuer_torfmoos_teilbaum(flaeche, ertrag, kaufkosten) if moor_typ != "Niedermoor" else -1e9,
+            max_netto_fuer_tierhaltung_teilbaum(flaeche, ertrag, kaufkosten, moor_typ=moor_typ),
+        ) - flaeche * 33000.0
+    return 0.0
+
+
 tab1, tab2, tab3 = st.tabs(["🌱 Moor-Berechnung", "⚡ BECCS-Berechnung", "📊 Vergleich & Volkswirtschaft"])
 
 with tab1:
@@ -2799,7 +2979,10 @@ with tab1:
         st.info("📌 **Aktuelle Auswahl:** " + "  |  ".join(info_teile))
 
     if st.session_state.moor_step == 0:
-        st.success("💡 **Hinweis:** Optionen in :green[**grüner Schrift**] kennzeichnen jeweils die Option mit dem höchsten wirtschaftlichen Erlös.")
+        st.markdown(
+            f"<div class='green-opt-hint' style='margin-top:0; margin-bottom:14px;'>💡 Hinweis: Grün markierte Hinweise mit ★ kennzeichnen jeweils die Option mit dem höchsten wirtschaftlichen Netto-Erlös.</div>",
+            unsafe_allow_html=True,
+        )
         col_f0, col_b0 = st.columns([2, 1])
         with col_b0:
             render_hover_bild("moor_start", "Moorlandschaft im Wandel", "Wiedervernässung & CO₂-Minderung")
@@ -2892,13 +3075,21 @@ with tab1:
         bew_optionen = bewirtschaftung_optionen_fuer_moortyp(moor_typ)
         aktuelle_bew = bewirtschaftung if bewirtschaftung in bew_optionen else bew_optionen[0]
 
+        beste_bew, _ = beste_option_ermitteln(
+            bew_optionen,
+            lambda opt: max_netto_fuer_bewirtschaftung(opt, flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, moor_typ=moor_typ),
+        )
+
         col_s1_left, col_s1_right = st.columns([1.45, 1.0])
         with col_s1_left:
-            bew_tmp = st.selectbox(
+            bew_tmp = opt_selectbox(
                 "Wie möchten Sie wirtschaften?",
                 bew_optionen,
-                index=bew_optionen.index(aktuelle_bew),
                 key=f"input_bewirtschaftung_{moor_typ}",
+                aktiv=True,
+                p=palette,
+                beste_opt=beste_bew,
+                index=bew_optionen.index(aktuelle_bew),
             )
             w_min_sel, w_max_sel = WASSERSTAND_BEREICHE.get(bew_tmp, (-20, 0))
             wasserstand_tmp = wasserstand_mittelwert(bew_tmp)
@@ -2917,12 +3108,18 @@ with tab1:
 
         if bew_tmp == "Seggen":
             seggen_etab_opts = ["Natürliche Sukzession", "Saat", "Anpflanzung"]
+            beste_seggen_etab, _ = beste_option_ermitteln(
+                seggen_etab_opts,
+                lambda opt: max_netto_fuer_seggen_teilbaum(flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, etab_art=opt, moor_typ=moor_typ),
+            )
             etab_tmp = st.radio(
                 "Wie entsteht / erfolgt die Etablierung der Seggen?",
                 seggen_etab_opts,
                 index=seggen_etab_opts.index(etablierungs_art) if etablierungs_art in seggen_etab_opts else 0,
+                format_func=lambda opt: format_radio_option(opt, beste_seggen_etab, True),
                 key="input_seggen_etab",
             )
+            render_kleinen_gruenen_hinweis(beste_seggen_etab, True, palette)
         elif bew_tmp == "Torfmoos":
             torfmoos_etab_opts = ["Ansaat", "Anpflanzung"]
             etab_tmp = st.radio(
@@ -2932,18 +3129,33 @@ with tab1:
                 key="input_torfmoos_etab",
             )
             torfmoos_standort_opts = list(TORFMOOS_STANDORTE.keys())
-            torfmoos_standort_tmp = st.selectbox(
+            beste_tm_st, _ = beste_option_ermitteln(
+                torfmoos_standort_opts,
+                lambda opt: max_netto_fuer_torfmoos_teilbaum(flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, standort=opt),
+            )
+            torfmoos_standort_tmp = opt_selectbox(
                 "Ausgangszustand / Etablierungsverfahren für Torfmoos:",
                 torfmoos_standort_opts,
-                index=torfmoos_standort_opts.index(torfmoos_standort) if torfmoos_standort in torfmoos_standort_opts else 0,
                 key="input_torfmoos_standort",
+                aktiv=True,
+                p=palette,
+                beste_opt=beste_tm_st,
+                index=torfmoos_standort_opts.index(torfmoos_standort) if torfmoos_standort in torfmoos_standort_opts else 0,
+            )
+            beste_tm_sonne, _ = beste_option_ermitteln(
+                ["Nein", "Ja"],
+                lambda opt: max_netto_fuer_torfmoos_teilbaum(
+                    flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, standort=torfmoos_standort_tmp, mit_sonnentau=opt
+                ),
             )
             torfmoos_sonnentau_tmp = st.radio(
                 "Begleitkultur Sonnentau (Drosera) integrieren?",
                 ["Nein", "Ja"],
                 index=["Nein", "Ja"].index(torfmoos_sonnentau) if torfmoos_sonnentau in ["Nein", "Ja"] else 0,
+                format_func=lambda opt: format_radio_option(opt, beste_tm_sonne, True),
                 key="input_torfmoos_sonnentau",
             )
+            render_kleinen_gruenen_hinweis(beste_tm_sonne, True, palette)
         elif bew_tmp in ["Schwarzerle", "Rohrglanzgras", "Schilf", "Rohrkolben"]:
             etab_opts = ["Natürliche Sukzession", "Erstetablierung"]
             beste_etab, _ = beste_option_ermitteln(
@@ -2969,6 +3181,7 @@ with tab1:
                 format_func=lambda opt: format_radio_option(opt, beste_etab, True),
                 key=f"input_{bew_tmp.lower()}_etab",
             )
+            render_kleinen_gruenen_hinweis(beste_etab, True, palette)
             if bew_tmp == "Schilf" and etab_tmp == "Erstetablierung":
                 det_opts = ["Anpflanzung mit Jungpflanzen", "Ansaat"]
                 beste_det, _ = beste_option_ermitteln(
@@ -3048,6 +3261,7 @@ with tab1:
                 format_func=lambda opt: format_radio_option(opt, beste_umt, True),
                 key="sel_umtrieb_schwarzerle",
             )
+            render_kleinen_gruenen_hinweis(beste_umt, True, palette)
             verw_opts = ["Mit Stammholz", "Nur Brenn-/Industrieholz"] if umtrieb_val == "Langumtrieb" else ["Industrie-/Brennholz"]
             beste_verw_se, _ = beste_option_ermitteln(
                 verw_opts,
@@ -3089,6 +3303,7 @@ with tab1:
                 format_func=lambda opt: format_radio_option(opt, beste_mahd, True),
                 key=f"sel_mahd_{bewirtschaftung.lower()}",
             )
+            render_kleinen_gruenen_hinweis(beste_mahd, True, palette)
 
             ernte_opts = rohrglanzgras_ernteformen_fuer_mahd(mahd_val) if bewirtschaftung != "Schilf" else schilf_ernteformen_fuer_mahd(mahd_val)
 
@@ -3163,10 +3378,19 @@ with tab1:
         elif bewirtschaftung == "Seggen":
             verwertung_tmp = "Seggen-Verwertung"
             seggen_verw_opts = seggen_verwertung_fuer_moortyp(moor_typ)
-            folge_tmp = st.selectbox(
+            beste_seg_verw, _ = beste_option_ermitteln(
+                seggen_verw_opts,
+                lambda opt: max_netto_fuer_seggen_teilbaum(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, etab_art=etablierungs_art, folge=opt, moor_typ=moor_typ
+                ),
+            )
+            folge_tmp = opt_selectbox(
                 "Welche Verwertung / Aufbereitung für Seggen soll erfolgen?",
                 seggen_verw_opts,
                 key=f"sel_folge_seggen_{moor_typ}",
+                aktiv=True,
+                p=palette,
+                beste_opt=beste_seg_verw,
             )
             grp_s = SEGGEN_VERWERTUNG_BASIS[folge_tmp][2]
             st.markdown("---")
@@ -3195,7 +3419,20 @@ with tab1:
                 "Absorptionsmittel & Wasserfilter",
                 "Gartenbau-Substrat",
             ]
-            verwertung_tmp = st.selectbox("Was möchten Sie mit Torfmoos tun?", torf_opts, key="sel_verwertung_torfmoos")
+            beste_torf_v, _ = beste_option_ermitteln(
+                torf_opts,
+                lambda opt: max_netto_fuer_torfmoos_teilbaum(
+                    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, standort=torfmoos_standort, verwertung=opt, mit_sonnentau=torfmoos_sonnentau
+                ),
+            )
+            verwertung_tmp = opt_selectbox(
+                "Was möchten Sie mit Torfmoos tun?",
+                torf_opts,
+                key="sel_verwertung_torfmoos",
+                aktiv=True,
+                p=palette,
+                beste_opt=beste_torf_v,
+            )
             folge_tmp = verwertung_tmp
             st.markdown("---")
             st.subheader("Lieferung / Transport & Lagerung (Torfmoos)")
@@ -3263,10 +3500,17 @@ with tab1:
 
         elif bewirtschaftung == "Nasswiese":
             nw_kategorien = ["Tierhaltung", "Landwirtschaftliche Nutzung", "Stoffliche und industrielle Verwertung", "Energetische Verwertung"]
-            verwertung_tmp = st.selectbox(
+            beste_nw_kat, _ = beste_option_ermitteln(
+                nw_kategorien,
+                lambda opt: max_netto_fuer_nasswiese_teilbaum(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, verwertung=opt, moor_typ=moor_typ),
+            )
+            verwertung_tmp = opt_selectbox(
                 "Welche Nutzung auf der Nasswiese streben Sie an?",
                 nw_kategorien,
                 key=f"sel_verwertung_nasswiese_{moor_typ}",
+                aktiv=True,
+                p=palette,
+                beste_opt=beste_nw_kat,
             )
             if verwertung_tmp == "Tierhaltung":
                 th_res = render_tierhaltung_auswahl(
@@ -3280,17 +3524,37 @@ with tab1:
                 folge_tmp = th_res["folge"]
             elif verwertung_tmp == "Landwirtschaftliche Nutzung":
                 nw_lw_eintraege = nasswiese_pfade_fuer_moortyp("Landwirtschaftliche Nutzung", moor_typ)
-                folge_tmp = st.selectbox(
+                nw_lw_opts = [e[0] for e in nw_lw_eintraege]
+                beste_nw_lw, _ = beste_option_ermitteln(
+                    nw_lw_opts,
+                    lambda opt: max_netto_fuer_nasswiese_teilbaum(
+                        flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, verwertung="Landwirtschaftliche Nutzung", folge=opt, moor_typ=moor_typ
+                    ),
+                )
+                folge_tmp = opt_selectbox(
                     "Welche landwirtschaftliche Nutzung soll erfolgen?",
-                    [e[0] for e in nw_lw_eintraege],
+                    nw_lw_opts,
                     key=f"nasswiese_landwirtschaft_{moor_typ}",
+                    aktiv=True,
+                    p=palette,
+                    beste_opt=beste_nw_lw,
                 )
             elif verwertung_tmp == "Stoffliche und industrielle Verwertung":
                 nw_st_eintraege = nasswiese_pfade_fuer_moortyp("Stoffliche und industrielle Verwertung", moor_typ)
-                folge_tmp = st.selectbox(
+                nw_st_opts = [e[0] for e in nw_st_eintraege]
+                beste_nw_st, _ = beste_option_ermitteln(
+                    nw_st_opts,
+                    lambda opt: max_netto_fuer_nasswiese_teilbaum(
+                        flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, verwertung="Stoffliche und industrielle Verwertung", folge=opt, moor_typ=moor_typ
+                    ),
+                )
+                folge_tmp = opt_selectbox(
                     "Welche stoffliche und industrielle Verwertung soll erfolgen?",
-                    [e[0] for e in nw_st_eintraege],
+                    nw_st_opts,
                     key=f"nasswiese_stofflich_{moor_typ}",
+                    aktiv=True,
+                    p=palette,
+                    beste_opt=beste_nw_st,
                 )
             elif verwertung_tmp == "Energetische Verwertung":
                 nw_en_eintraege = nasswiese_pfade_fuer_moortyp("Energetische Verwertung", moor_typ)
@@ -3298,10 +3562,19 @@ with tab1:
                 for e in nw_en_eintraege:
                     if e[0] not in nw_en_opts:
                         nw_en_opts.append(e[0])
-                folge_tmp = st.selectbox(
+                beste_nw_en, _ = beste_option_ermitteln(
+                    nw_en_opts,
+                    lambda opt: max_netto_fuer_nasswiese_teilbaum(
+                        flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, verwertung="Energetische Verwertung", folge=opt, moor_typ=moor_typ
+                    ),
+                )
+                folge_tmp = opt_selectbox(
                     "Welche energetische Verwertung soll erfolgen?",
                     nw_en_opts,
                     key=f"nasswiese_energetisch_{moor_typ}",
+                    aktiv=True,
+                    p=palette,
+                    beste_opt=beste_nw_en,
                 )
                 if folge_tmp == "Direkte Verbrennung":
                     unter_folge_tmp = st.radio(
@@ -3604,55 +3877,47 @@ with tab2:
         st.metric(label="Gesamtkosten / Jahr (Firma)", value=f"{gesamtkosten_jahr_beccs:,.2f} €")
     with col2:
         st.metric(label="Kosten pro Tonne CO₂", value=f"{kosten_pro_tonne_beccs:,.2f} € / t CO₂")
-        st.metric(label="Netto-Ertrag (Erlös - Kosten)", value=f"{gewinn_verlust_beccs:,.2f} €/Jahr")
+        st.metric(label="Netto-Ertrag (Erlös - Kosten)", value=f"{gewinn_verlust_beccs:,.2f} €")
 
 with tab3:
-    st.header("📊 10-Jahres-Vergleich: Moor & BECCS")
-    jahre = list(range(1, 11))
-    fig = go.Figure()
-    fig.add_trace(go.Scatter(
-        x=jahre,
-        y=[netto_ertrag_moor * j for j in jahre],
-        mode="lines+markers",
-        name="Moor: Netto-Ertrag Bauern (inkl. Förderung)",
-        line=dict(color="#10b981", width=3, dash="dash"),
-    ))
-    fig.add_trace(go.Scatter(
-        x=jahre,
-        y=[kosten_volk_jahr * j for j in jahre],
-        mode="lines+markers",
-        name="Moor: Volkswirtsch. Kosten (Fördergelder)",
-        line=dict(color="#ef4444", width=2.5, dash="solid"),
-    ))
-    fig.add_trace(go.Scatter(
-        x=jahre,
-        y=[erloes_volk_jahr * j for j in jahre],
-        mode="lines+markers",
-        name="Moor: Volkswirtsch. Erlöse (eingesp. CO₂-Folgen)",
-        line=dict(color="#059669", width=3, dash="solid"),
-    ))
-    fig.add_trace(go.Scatter(
-        x=jahre,
-        y=[gesamtkosten_jahr_beccs * j for j in jahre],
-        mode="lines+markers",
-        name="BECCS: Kosten Firma",
-        line=dict(color="#3b82f6", width=2.5, dash="dash"),
-    ))
-    fig.add_trace(go.Scatter(
-        x=jahre,
-        y=[beccs_volk_erloes_jahr * j for j in jahre],
-        mode="lines+markers",
-        name="BECCS: Volkswirtsch. Erlöse (eingesp. CO₂-Folgen)",
-        line=dict(color="#1d4ed8", width=3, dash="solid"),
-    ))
-    fig.update_layout(
-        title="Kumulierte Entwicklung über 10 Jahre (€)",
-        xaxis_title="Jahre",
-        yaxis_title="Euro (€)",
+    st.header("Direkter Vergleich: Moor vs. BECCS")
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        st.metric(label="CO₂-Minderung: Moor vs. BECCS", value=f"{co2_minderung_moor:,.0f} t vs. {co2_abgeschieden:,.0f} t")
+    with col2:
+        st.metric(label="Netto-Erlös / t CO₂: Moor (Bauer)", value=f"{netto_pro_t_bauer:,.2f} € / t CO₂")
+    with col3:
+        st.metric(label="Kosten / t CO₂: BECCS", value=f"{kosten_pro_tonne_beccs:,.2f} € / t CO₂")
+
+    st.markdown("---")
+    st.subheader("Volkswirtschaftliche Kosten-Nutzen-Gegenüberstellung (€ / Jahr)")
+    fig_vw = go.Figure(
+        data=[
+            go.Bar(
+                name="Volkswirtschaftliche Kosten (Förderung / Subvention)",
+                x=["Moor-Wiedervernässung", "BECCS-Anlage"],
+                y=[kosten_volk_jahr, beccs_volk_kosten_jahr],
+                marker_color="#ef4444",
+                text=[f"{kosten_volk_jahr:,.0f} €", f"{beccs_volk_kosten_jahr:,.0f} €"],
+                textposition="auto",
+            ),
+            go.Bar(
+                name="Volkswirtschaftliche Erlöse (vermiedene CO₂-Folgekosten)",
+                x=["Moor-Wiedervernässung", "BECCS-Anlage"],
+                y=[erloes_volk_jahr, beccs_volk_erloes_jahr],
+                marker_color="#10b981",
+                text=[f"{erloes_volk_jahr:,.0f} €", f"{beccs_volk_erloes_jahr:,.0f} €"],
+                textposition="auto",
+            ),
+        ]
+    )
+    fig_vw.update_layout(
+        barmode="group",
+        yaxis_title="Betrag in € / Jahr",
         template=palette["plotly_template"],
         paper_bgcolor=palette["plotly_paper"],
         plot_bgcolor=palette["plotly_plot"],
-        hovermode="x unified",
-        legend=dict(orientation="h", yanchor="bottom", y=-0.32, xanchor="center", x=0.5),
+        font=dict(color=palette["text"]),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig_vw, use_container_width=True)
