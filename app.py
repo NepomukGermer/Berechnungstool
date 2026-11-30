@@ -34,7 +34,7 @@ def get_theme_palette(dark: bool) -> dict:
             "step_done_border": "#60a5fa",
             "step_done_num": "#93c5fd",
             "best_fg": "#86efac",
-            "best_radio_text": "#86efac",
+            "best_radio_text": "#4ade80",
             "best_bg": "#14532d",
             "best_border": "#4ade80",
             "step_btn_bg": "#475569",
@@ -142,18 +142,20 @@ def apply_custom_design(p: dict):
             opacity: 1 !important;
         }}
 
-        /* Beste Radio-Option in hellgrüner Schrift hervorheben */
-        [data-testid="stRadio"] div[role="radiogroup"] label:has(p[data-testid="stMarkdownContainer"] p:has-text("(Beste Option)")),
-        [data-testid="stRadio"] div[role="radiogroup"] label:has(span:has-text("(Beste Option)")) {{
-            color: {p["best_radio_text"]} !important;
-        }}
-        [data-testid="stRadio"] div[role="radiogroup"] label:has(p[data-testid="stMarkdownContainer"] p:has-text("(Beste Option)")) *,
-        [data-testid="stRadio"] div[role="radiogroup"] label:has(span:has-text("(Beste Option)")) * {{
+        /* Beste Radio-Option (inkl. hellgrünem Stern) */
+        .radio-best-option,
+        .radio-best-option *,
+        .best-star {{
             color: {p["best_radio_text"]} !important;
             font-weight: 700 !important;
+            opacity: 1 !important;
+        }}
+        .best-star {{
+            margin-right: 6px;
+            font-size: 1.05em;
+            display: inline-block;
         }}
 
-        /* Info-Leiste oben klar lesbar im Tag- und Nachtmodus */
         .auswahl-info-bar {{
             background-color: {p["alert_info_bg"]} !important;
             border: 1.5px solid {p["alert_info_border"]} !important;
@@ -175,7 +177,6 @@ def apply_custom_design(p: dict):
             margin-bottom: 4px;
         }}
 
-        /* Beste Selectbox-Auswahl direkt in der Selectbox hellgrün einfärben */
         .best-select-marker {{
             display: none;
         }}
@@ -192,7 +193,6 @@ def apply_custom_design(p: dict):
             opacity: 1 !important;
         }}
 
-        /* Expander & Tabs */
         [data-testid="stExpander"] {{
             background-color: {p["card_bg"]} !important;
             border: 1px solid {p["border"]} !important;
@@ -212,7 +212,6 @@ def apply_custom_design(p: dict):
             font-weight: 700 !important;
         }}
 
-        /* Inputs & Selectboxen */
         [data-testid="stSelectbox"] div[data-baseweb="select"] > div,
         [data-testid="stNumberInput"] input,
         [data-testid="stNumberInput"] div[data-baseweb="input"] {{
@@ -228,7 +227,6 @@ def apply_custom_design(p: dict):
             opacity: 1 !important;
         }}
 
-        /* Plus- und Minus-Buttons bei st.number_input: grau hinterlegt mit weißem + / - */
         [data-testid="stNumberInput"] button,
         [data-testid="stNumberInput"] [data-testid="stNumberInputStepDown"],
         [data-testid="stNumberInput"] [data-testid="stNumberInputStepUp"] {{
@@ -261,7 +259,6 @@ def apply_custom_design(p: dict):
             background-color: {p["input_bg"]} !important;
         }}
 
-        /* Hellgrüne Badge-Hervorhebung */
         .green-opt-hint {{
             display: inline-block;
             background-color: {p["best_bg"]} !important;
@@ -277,7 +274,6 @@ def apply_custom_design(p: dict):
             opacity: 1 !important;
         }}
 
-        /* Buttons */
         div[data-testid="stButton"] > button[kind="secondary"] {{
             padding: 0.25rem 0.75rem !important;
             min-height: 2.0rem !important;
@@ -457,6 +453,46 @@ def apply_custom_design(p: dict):
         unsafe_allow_html=True,
     )
 
+    st.components.v1.html(
+        """
+        <script>
+        function styleBestRadioOptions() {
+            const doc = window.parent.document;
+            const labels = doc.querySelectorAll('[data-testid="stRadio"] div[role="radiogroup"] label');
+            labels.forEach(label => {
+                const textTarget = label.querySelector('[data-testid="stMarkdownContainer"] p') || label;
+                const fullText = textTarget.textContent || "";
+                const hasBest = fullText.includes("★") && fullText.includes("(Beste Option)");
+
+                if (hasBest) {
+                    label.classList.add("radio-best-option");
+                    if (!label.querySelector(".best-star")) {
+                        const cleanText = fullText.replace(/^★\s*/, "");
+                        textTarget.innerHTML = '<span class="best-star">★</span>' + cleanText;
+                    }
+                } else {
+                    label.classList.remove("radio-best-option");
+                }
+            });
+        }
+
+        styleBestRadioOptions();
+        setTimeout(styleBestRadioOptions, 80);
+        setTimeout(styleBestRadioOptions, 250);
+
+        if (!window.__bestRadioObserverAttached) {
+            window.__bestRadioObserverAttached = true;
+            const obs = new MutationObserver(() => {
+                requestAnimationFrame(styleBestRadioOptions);
+            });
+            obs.observe(window.parent.document.body, { childList: true, subtree: true });
+        }
+        </script>
+        """,
+        height=0,
+        width=0,
+    )
+
 
 palette = get_theme_palette(st.session_state.nachtmodus)
 apply_custom_design(palette)
@@ -581,8 +617,7 @@ def format_radio_option(opt, beste_opt, aktiv):
 
 def best_radio(label, options, key, aktiv, p: dict, beste_opt=None, index=0):
     fmt = lambda opt: format_radio_option(opt, beste_opt, aktiv)
-    val = st.radio(label, options, index=index, format_func=fmt, key=key)
-    return val
+    return st.radio(label, options, index=index, format_func=fmt, key=key)
 
 
 def render_kleinen_gruenen_hinweis(beste_opt, aktiv, p: dict):
@@ -3929,99 +3964,80 @@ with tab1:
             )
             st.plotly_chart(fig_moor, use_container_width=True)
 
+
 with tab2:
-    st.header("BECCS-Technologie (Bioenergy with Carbon Capture and Storage)")
-    col_b2_left, col_b2_right = st.columns([1.4, 1.0])
+    st.header("BECCS-Berechnung (Bioenergy with Carbon Capture and Storage)")
+    col_b2_left, col_b2_right = st.columns([1.8, 1.0])
     with col_b2_right:
         render_hover_bild("beccs_anlage", "BECCS-Prozesskette", "Biomasse • Abscheidung • Speicherung")
     with col_b2_left:
-        biomasse_menge = st.number_input("Biomasse-Einsatzmenge (t Trockenmasse / Jahr)", min_value=0.0, value=1000.0, step=100.0)
-        abscheiderate = st.slider("CO₂-Abscheiderate (%)", min_value=0, max_value=100, value=85)
-        co2_faktor_pro_t_biomasse = st.number_input("CO₂-Gehalt / -Äquivalent je t Biomasse (t CO₂ / t)", min_value=0.0, value=1.8, step=0.1)
-        kosten_pro_t_co2 = st.number_input("Gesamtkosten BECCS (€ / t abgeschiedenes CO₂)", min_value=0.0, value=110.0, step=5.0)
-        erloes_pro_t_co2 = st.number_input("Erlöse / Gutschriften (€ / t abgeschiedenes CO₂)", min_value=0.0, value=140.0, step=5.0)
+        biomasse_menge = st.number_input("Biomasse-Einsatz (t Trockenmasse / Jahr)", min_value=0.0, value=10000.0, step=500.0)
+        abscheiderate = st.slider("CO₂-Abscheiderate (%)", min_value=50, max_value=99, value=90)
+        kosten_pro_t_beccs = st.number_input("Vollkosten BECCS (€ / t CO₂)", min_value=0.0, value=115.0, step=5.0)
+        erloes_pro_t_beccs = st.number_input("Erlös / Zertifikate (€ / t CO₂)", min_value=0.0, value=140.0, step=5.0)
 
-    co2_entfernung_beccs = biomasse_menge * (abscheiderate / 100.0) * co2_faktor_pro_t_biomasse
-    kosten_beccs = co2_entfernung_beccs * kosten_pro_t_co2
-    erloes_beccs = co2_entfernung_beccs * erloes_pro_t_co2
+    co2_entfernung_beccs = biomasse_menge * 1.8 * (abscheiderate / 100.0)
+    kosten_beccs = co2_entfernung_beccs * kosten_pro_t_beccs
+    erloes_beccs = co2_entfernung_beccs * erloes_pro_t_beccs
     netto_beccs = erloes_beccs - kosten_beccs
 
-    st.subheader("Ergebnisse BECCS")
-    b_col1, b_col2, b_col3, b_col4 = st.columns(4)
-    with b_col1:
-        st.metric(label="Entferntes CO₂ / Jahr", value=f"{co2_entfernung_beccs:,.1f} t")
-    with b_col2:
-        st.metric(label="Gesamtkosten / Jahr", value=f"{kosten_beccs:,.2f} €")
-    with b_col3:
-        st.metric(label="Gesamterlöse / Jahr", value=f"{erloes_beccs:,.2f} €")
-    with b_col4:
-        st.metric(label="Netto-Ertrag / Jahr", value=f"{netto_beccs:,.2f} €")
+    b1, b2, b3, b4 = st.columns(4)
+    b1.metric("Entferntes CO₂", f"{co2_entfernung_beccs:,.1f} t/Jahr")
+    b2.metric("Gesamtkosten", f"{kosten_beccs:,.2f} €/Jahr")
+    b3.metric("Gesamterlöse", f"{erloes_beccs:,.2f} €/Jahr")
+    b4.metric("Netto-Ertrag", f"{netto_beccs:,.2f} €/Jahr")
 
-    fig_beccs = go.Figure(
-        data=[
-            go.Bar(
-                name="BECCS",
-                x=["Gesamtkosten/Jahr", "Gesamterlöse/Jahr", "Netto-Ertrag/Jahr"],
-                y=[kosten_beccs, erloes_beccs, netto_beccs],
-                marker_color="#1565c0",
-            )
-        ]
-    )
-    fig_beccs.update_layout(
-        title="BECCS: Kosten, Erlöse & Netto-Ertrag (€/Jahr)",
-        template=palette["plotly_template"],
-        paper_bgcolor=palette["plotly_paper"],
-        plot_bgcolor=palette["plotly_plot"],
-        font=dict(color=palette["text"]),
-    )
-    st.plotly_chart(fig_beccs, use_container_width=True)
+    if not st.session_state.nachtmodus:
+        fig_beccs = go.Figure(
+            data=[
+                go.Bar(
+                    name="BECCS",
+                    x=["Gesamtkosten/Jahr", "Gesamterlöse/Jahr", "Netto-Ertrag/Jahr"],
+                    y=[kosten_beccs, erloes_beccs, netto_beccs],
+                    marker_color="#1565c0",
+                )
+            ]
+        )
+        fig_beccs.update_layout(
+            title="BECCS: Kosten, Erlöse & Netto-Ertrag (€/Jahr)",
+            template=palette["plotly_template"],
+            paper_bgcolor=palette["plotly_paper"],
+            plot_bgcolor=palette["plotly_plot"],
+            font=dict(color=palette["text"]),
+        )
+        st.plotly_chart(fig_beccs, use_container_width=True)
+
 
 with tab3:
-    st.header("Vergleich: Moor-Wiedervernässung vs. BECCS")
-    st.markdown(
-        "Vergleich der aktuellen Berechnungen aus den beiden Tabs **Moor-Berechnung** und **BECCS-Berechnung**."
-    )
+    st.header("Vergleich: Moor-Wiedervernässung vs. BECCS & Volkswirtschaft")
+    v1, v2, v3 = st.columns(3)
+    v1.metric("CO₂-Minderung Moor", f"{co2_minderung_moor:,.1f} t/Jahr")
+    v2.metric("CO₂-Entfernung BECCS", f"{co2_entfernung_beccs:,.1f} t/Jahr")
+    v3.metric("Summe CO₂-Wirkung", f"{(co2_minderung_moor + co2_entfernung_beccs):,.1f} t/Jahr")
 
-    v_col1, v_col2 = st.columns(2)
-    with v_col1:
-        st.subheader("Moor-Wiedervernässung (Betrieb / Bauer)")
-        st.metric("CO₂-Minderung / Jahr", f"{co2_minderung_moor:,.1f} t")
-        st.metric("Gesamtkosten / Jahr", f"{kosten_bauer_jahr:,.2f} €")
-        st.metric("Gesamterlös / Jahr", f"{gesamterloes_bauer_jahr:,.2f} €")
-        st.metric("Netto-Ertrag / Jahr", f"{netto_ertrag_moor:,.2f} €")
-        st.metric("Netto-Erlös / t CO₂", f"{netto_pro_t_bauer:,.2f} € / t")
-
-    with v_col2:
-        st.subheader("BECCS")
-        st.metric("CO₂-Entfernung / Jahr", f"{co2_entfernung_beccs:,.1f} t")
-        st.metric("Gesamtkosten / Jahr", f"{kosten_beccs:,.2f} €")
-        st.metric("Gesamterlöse / Jahr", f"{erloes_beccs:,.2f} €")
-        st.metric("Netto-Ertrag / Jahr", f"{netto_beccs:,.2f} €")
-        kosten_pro_t_beccs = (kosten_beccs / co2_entfernung_beccs) if co2_entfernung_beccs > 0 else 0.0
-        st.metric("Kosten / t CO₂", f"{kosten_pro_t_beccs:,.2f} € / t")
-
-    fig_vergleich = go.Figure(
-        data=[
-            go.Bar(
-                name="Moor (Bauer)",
-                x=["CO₂ (t/a)", "Kosten (€/a)", "Erlös (€/a)", "Netto (€/a)"],
-                y=[co2_minderung_moor, kosten_bauer_jahr, gesamterloes_bauer_jahr, netto_ertrag_moor],
-                marker_color="#2e7d32",
-            ),
-            go.Bar(
-                name="BECCS",
-                x=["CO₂ (t/a)", "Kosten (€/a)", "Erlös (€/a)", "Netto (€/a)"],
-                y=[co2_entfernung_beccs, kosten_beccs, erloes_beccs, netto_beccs],
-                marker_color="#1565c0",
-            ),
-        ]
-    )
-    fig_vergleich.update_layout(
-        barmode="group",
-        title="Direkter Vergleich: Moor (Bauer) vs. BECCS",
-        template=palette["plotly_template"],
-        paper_bgcolor=palette["plotly_paper"],
-        plot_bgcolor=palette["plotly_plot"],
-        font=dict(color=palette["text"]),
-    )
-    st.plotly_chart(fig_vergleich, use_container_width=True)
+    if not st.session_state.nachtmodus:
+        fig_vergleich = go.Figure(
+            data=[
+                go.Bar(
+                    name="Moor (Bauer)",
+                    x=["CO₂ (t/a)", "Kosten (€/a)", "Erlös (€/a)", "Netto (€/a)"],
+                    y=[co2_minderung_moor, kosten_bauer_jahr, gesamterloes_bauer_jahr, netto_ertrag_moor],
+                    marker_color="#2e7d32",
+                ),
+                go.Bar(
+                    name="BECCS",
+                    x=["CO₂ (t/a)", "Kosten (€/a)", "Erlös (€/a)", "Netto (€/a)"],
+                    y=[co2_entfernung_beccs, kosten_beccs, erloes_beccs, netto_beccs],
+                    marker_color="#1565c0",
+                ),
+            ]
+        )
+        fig_vergleich.update_layout(
+            barmode="group",
+            title="Direkter Vergleich: Moor (Bauer) vs. BECCS",
+            template=palette["plotly_template"],
+            paper_bgcolor=palette["plotly_paper"],
+            plot_bgcolor=palette["plotly_plot"],
+            font=dict(color=palette["text"]),
+        )
+        st.plotly_chart(fig_vergleich, use_container_width=True)
