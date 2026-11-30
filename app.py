@@ -1,5 +1,4 @@
 import streamlit as st
-import plotly.graph_objects as go
 
 st.set_page_config(page_title="Klima- & Berechnungs-Hub", layout="wide")
 
@@ -55,9 +54,6 @@ def get_theme_palette(dark: bool) -> dict:
             "pegel_band_border": "#60a5fa",
             "pegel_badge_bg": "#2563eb",
             "pegel_zero_line": "#f87171",
-            "plotly_template": "plotly_dark",
-            "plotly_paper": "#111317",
-            "plotly_plot": "#1c212b",
         }
     return {
         "app_bg": "#ffffff",
@@ -78,7 +74,7 @@ def get_theme_palette(dark: bool) -> dict:
         "step_done_border": "#38bdf8",
         "step_done_num": "#0369a1",
         "best_fg": "#dcfce7",
-        "best_radio_text": "#16a34a",
+        "best_radio_text": "#15803d",
         "best_bg": "#15803d",
         "best_border": "#22c55e",
         "step_btn_bg": "#64748b",
@@ -99,9 +95,6 @@ def get_theme_palette(dark: bool) -> dict:
         "pegel_band_border": "#1d4ed8",
         "pegel_badge_bg": "#1d4ed8",
         "pegel_zero_line": "#dc2626",
-        "plotly_template": "plotly_white",
-        "plotly_paper": "#ffffff",
-        "plotly_plot": "#ffffff",
     }
 
 
@@ -134,11 +127,29 @@ def apply_custom_design(p: dict):
         [data-testid="stMarkdownContainer"] li,
         [data-testid="stMarkdownContainer"] strong,
         [data-testid="stWidgetLabel"],
-        [data-testid="stWidgetLabel"] *,
-        [data-testid="stRadio"] label,
-        [data-testid="stRadio"] label p,
-        [data-testid="stRadio"] div[role="radiogroup"] label div {{
+        [data-testid="stWidgetLabel"] * {{
             color: {p["label_text"]} !important;
+            opacity: 1 !important;
+        }}
+
+        [data-testid="stRadio"] div[role="radiogroup"] label,
+        [data-testid="stRadio"] div[role="radiogroup"] label div,
+        [data-testid="stRadio"] div[role="radiogroup"] label p,
+        [data-testid="stRadio"] div[role="radiogroup"] label span {{
+            color: {p["label_text"]} !important;
+            opacity: 1 !important;
+        }}
+        [data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked) {{
+            background-color: {p["best_bg"]} !important;
+            border: 1.5px solid {p["best_border"]} !important;
+            border-radius: 8px !important;
+            padding: 5px 10px !important;
+            margin-bottom: 4px !important;
+        }}
+        [data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked),
+        [data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked) * {{
+            color: {p["best_fg"]} !important;
+            font-weight: 700 !important;
             opacity: 1 !important;
         }}
 
@@ -155,12 +166,6 @@ def apply_custom_design(p: dict):
         .auswahl-info-bar * {{
             color: {p["alert_info_text"]} !important;
             opacity: 1 !important;
-        }}
-
-        [data-testid="stRadio"] div[role="radiogroup"] label {{
-            border-radius: 8px;
-            padding: 4px 10px;
-            margin-bottom: 4px;
         }}
 
         .best-select-marker {{
@@ -3885,33 +3890,6 @@ with tab1:
             st.metric(label="Netto-Ertrag Volkswirtschaft", value=f"{netto_volk_jahr:,.2f} €/Jahr")
             st.metric(label="Förderkosten pro Tonne CO₂ (Volkswirtschaft)", value=f"{kosten_pro_t_volk:,.2f} € / t CO₂")
 
-        if st.session_state.nachtmodus:
-            fig_moor = go.Figure(
-                data=[
-                    go.Bar(
-                        name="Bauer (Markt + Förderung)",
-                        x=["Gesamterlös/Jahr", "Gesamtkosten/Jahr", "Netto-Ertrag/Jahr"],
-                        y=[gesamterloes_bauer_jahr, kosten_bauer_jahr, netto_ertrag_moor],
-                        marker_color="#2e7d32",
-                    ),
-                    go.Bar(
-                        name="Volkswirtschaft",
-                        x=["Gesamterlös/Jahr", "Gesamtkosten/Jahr", "Netto-Ertrag/Jahr"],
-                        y=[erloes_volk_jahr, kosten_volk_jahr, netto_volk_jahr],
-                        marker_color="#1565c0",
-                    ),
-                ]
-            )
-            fig_moor.update_layout(
-                barmode="group",
-                title="Moor-Wiedervernässung: Erlöse, Kosten & Netto-Ertrag (€/Jahr)",
-                template=palette["plotly_template"],
-                paper_bgcolor=palette["plotly_paper"],
-                plot_bgcolor=palette["plotly_plot"],
-                font=dict(color=palette["text"]),
-            )
-            st.plotly_chart(fig_moor, use_container_width=True)
-
 
 with tab2:
     st.header("BECCS-Berechnung (Bioenergy with Carbon Capture and Storage)")
@@ -3934,53 +3912,15 @@ with tab2:
     c2.metric("Gesamtkosten BECCS / Jahr", f"{kosten_beccs_jahr:,.0f} €")
     c3.metric("Netto-Ertrag BECCS / Jahr", f"{netto_beccs_jahr:,.0f} €")
 
-    if st.session_state.nachtmodus:
-        fig_beccs = go.Figure(
-            data=[
-                go.Bar(name="Kosten / Jahr", x=["BECCS"], y=[kosten_beccs_jahr], marker_color="#c62828"),
-                go.Bar(name="Erlöse / Jahr", x=["BECCS"], y=[erloes_beccs_jahr], marker_color="#2e7d32"),
-                go.Bar(name="Netto / Jahr", x=["BECCS"], y=[netto_beccs_jahr], marker_color="#1565c0"),
-            ]
-        )
-        fig_beccs.update_layout(
-            barmode="group",
-            title="BECCS: Jahreskosten, Erlöse & Netto-Ertrag (€/Jahr)",
-            template=palette["plotly_template"],
-            paper_bgcolor=palette["plotly_paper"],
-            plot_bgcolor=palette["plotly_plot"],
-            font=dict(color=palette["text"]),
-        )
-        st.plotly_chart(fig_beccs, use_container_width=True)
-
 
 with tab3:
     st.header("Vergleich Moor-Wiedervernässung vs. BECCS")
     st.write(
         f"**Moor ({bewirtschaftung}):** {co2_minderung_moor:,.1f} t CO₂/Jahr | "
-        f"Netto Bauer: {netto_ertrag_moor:,.2f} €/Jahr | "
-        f"Netto Volkswirtschaft: {netto_volk_jahr:,.2f} €/Jahr"
+        f"Netto-Ertrag Bauer: {netto_ertrag_moor:,.0f} €/Jahr | "
+        f"Netto-Ertrag Volkswirtschaft: {netto_volk_jahr:,.0f} €/Jahr"
     )
     st.write(
         f"**BECCS:** {co2_entfernt_beccs:,.1f} t CO₂/Jahr | "
-        f"Netto: {netto_beccs_jahr:,.2f} €/Jahr"
+        f"Netto-Ertrag: {netto_beccs_jahr:,.0f} €/Jahr"
     )
-
-    if st.session_state.nachtmodus:
-        fig_comp = go.Figure(
-            data=[
-                go.Bar(
-                    name="CO₂-Minderung / -Entfernung (t/Jahr)",
-                    x=["Moor-Wiedervernässung", "BECCS"],
-                    y=[co2_minderung_moor, co2_entfernt_beccs],
-                    marker_color=["#2e7d32", "#1565c0"],
-                )
-            ]
-        )
-        fig_comp.update_layout(
-            title="Jährliche CO₂-Wirkung im Vergleich (t CO₂/Jahr)",
-            template=palette["plotly_template"],
-            paper_bgcolor=palette["plotly_paper"],
-            plot_bgcolor=palette["plotly_plot"],
-            font=dict(color=palette["text"]),
-        )
-        st.plotly_chart(fig_comp, use_container_width=True)
