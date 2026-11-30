@@ -377,14 +377,7 @@ with tab1:
             torfmoos_etab_opts = ["Ansaat", "Anpflanzung"]
             etab_tmp = st.radio("Wie erfolgt die Etablierung bei Torfmoos? (Spontane Sukzession entfällt)", torfmoos_etab_opts, index=torfmoos_etab_opts.index(etablierungs_art) if etablierungs_art in torfmoos_etab_opts else 0, key="input_torfmoos_etab")
             standort_opts = list(TORFMOOS_STANDORTE.keys())
-            torfmoos_standort_tmp = st.selectbox("Auf welchem Untergrund / System pflanzen bzw. säen Sie Torfmoos?", standort_opts, index=standort_opts.index(torfmoos_standort) if torfmoos_standort in standort_opts else 0, key="input_torfmoos_standort")
-            torfmoos_sonnentau_tmp = st.radio("Zusätzlich Sonnentau (Co-Kultur) einbeziehen?", ["Nein", "Ja"], index=0 if torfmoos_sonnentau != "Ja" else 1, key="input_torfmoos_sonnentau")
-        elif bew_tmp not in ["Tierhaltung", "Paludi-PV", "Nasswiese"]:
-            etab_optionen = ["Natürliche Sukzession", "Erstetablierung"]
-            etab_tmp = st.radio("Möchten Sie natürliche Sukzession oder eine Erstetablierung durchführen?", etab_optionen, index=0 if etablierungs_art != "Erstetablierung" else 1, key="input_etablierung")
-            if etab_tmp == "Erstetablierung":
-                etab_detail_tmp = st.radio("Wie erfolgt die Erstetablierung?", ["Aussaat", "Anpflanzung mit Jungpflanzen"], index=0 if etablierungs_detail != "Anpflanzung mit Jungpflanzen" else 1, key="input_etablierung_detail")
-        st.markdown("---")
+          st.markdown("---")
         if st.button("Weiter →", type="primary", key="btn_weiter_1"):
             st.session_state.moor_ertrag_val = ertrag_tmp
             st.session_state.moor_bewirtschaftung_val = bew_tmp
@@ -394,20 +387,20 @@ with tab1:
             st.session_state.moor_torfmoos_sonnentau_val = torfmoos_sonnentau_tmp
             go_next()
             st.rerun()
-            elif st.session_state.moor_step == 2:
-        nav_col1, nav_col2, _ = st.columns([1, 1, 4])
-        with nav_col1:
-            st.button("← Schritt zurück", on_click=go_back, key="btn_zurueck_2")
-        with nav_col2:
-            st.button("🏠 Zur Startseite", on_click=go_to_start, key="btn_start_2")
-        st.subheader("Schritt 3 von 3: Nutzung, Transport, Lagerung & Auswertung")
-        verwertung_tmp = None
-        folge_tmp = None
-        unter_folge_tmp = None
-        tier_art_tmp = tier_art
-        tier_vermarktung_art_tmp = tier_vermarktung_art
-        tier_haltung_tmp = tier_haltungssystem
-        tier_produktionsziel_tmp = tier_produktionsziel
+        elif st.session_state.moor_step == 2:
+            nav_col1, nav_col2, _ = st.columns([1, 1, 4])
+            with nav_col1:
+                st.button("← Schritt zurück", on_click=go_back, key="btn_zurueck_2")
+            with nav_col2:
+                st.button("🏠 Zur Startseite", on_click=go_to_start, key="btn_start_2")
+            st.subheader("Schritt 3 von 3: Nutzung, Transport, Lagerung & Auswertung")
+            verwertung_tmp = None
+            folge_tmp = None
+            unter_folge_tmp = None
+            tier_art_tmp = tier_art
+            tier_vermarktung_art_tmp = tier_vermarktung_art
+            tier_haltung_tmp = tier_haltungssystem
+            tier_produktionsziel_tmp = tier_produktionsziel
         tier_mit_vns_tmp = tier_mit_vns
         transport_gewuenscht_tmp = "Nein"
         transport_bekannt_tmp = "Nein"
