@@ -33,6 +33,7 @@ def get_theme_palette(dark: bool) -> dict:
             "step_done_border": "#60a5fa",
             "step_done_num": "#93c5fd",
             "best_fg": "#86efac",
+            "best_star": "#4ade80",
             "best_radio_text": "#4ade80",
             "best_bg": "#14532d",
             "best_border": "#4ade80",
@@ -74,6 +75,7 @@ def get_theme_palette(dark: bool) -> dict:
         "step_done_border": "#38bdf8",
         "step_done_num": "#0369a1",
         "best_fg": "#dcfce7",
+        "best_star": "#4ade80",
         "best_radio_text": "#15803d",
         "best_bg": "#15803d",
         "best_border": "#22c55e",
@@ -137,19 +139,6 @@ def apply_custom_design(p: dict):
         [data-testid="stRadio"] div[role="radiogroup"] label p,
         [data-testid="stRadio"] div[role="radiogroup"] label span {{
             color: {p["label_text"]} !important;
-            opacity: 1 !important;
-        }}
-        [data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked) {{
-            background-color: {p["best_bg"]} !important;
-            border: 1.5px solid {p["best_border"]} !important;
-            border-radius: 8px !important;
-            padding: 5px 10px !important;
-            margin-bottom: 4px !important;
-        }}
-        [data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked),
-        [data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked) * {{
-            color: {p["best_fg"]} !important;
-            font-weight: 700 !important;
             opacity: 1 !important;
         }}
 
@@ -251,18 +240,26 @@ def apply_custom_design(p: dict):
         }}
 
         .green-opt-hint {{
-            display: inline-block;
-            background-color: {p["best_bg"]} !important;
-            border: 1.5px solid {p["best_border"]} !important;
-            color: {p["best_fg"]} !important;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background-color: {p["card_bg_alt"]} !important;
+            border: 1.5px solid {p["best_star"]} !important;
+            color: {p["text"]} !important;
             padding: 4px 11px !important;
             border-radius: 8px !important;
             font-size: 0.86rem !important;
             font-weight: 700 !important;
             line-height: 1.35 !important;
-            margin-top: -0.25rem !important;
+            margin-top: 0.15rem !important;
             margin-bottom: 0.85rem !important;
             opacity: 1 !important;
+        }}
+        .green-star-icon {{
+            color: {p["best_star"]} !important;
+            font-size: 1.05rem !important;
+            line-height: 1 !important;
+            font-weight: 900 !important;
         }}
 
         div[data-testid="stButton"] > button[kind="secondary"] {{
@@ -561,15 +558,13 @@ def beste_option_ermitteln(optionen, bewertungs_fn):
 
 
 def format_radio_option(opt, beste_opt, aktiv):
-    if aktiv and opt == beste_opt:
-        return f"★ {opt} (Beste Option)"
-    return opt
+    return str(opt)
 
 
 def render_kleinen_gruenen_hinweis(beste_opt, aktiv, p: dict):
     if aktiv and beste_opt is not None:
         st.markdown(
-            f"<div class='green-opt-hint'>★ Beste Option: {beste_opt}</div>",
+            f"<div class='green-opt-hint'><span class='green-star-icon'>★</span><span>Beste Option: {beste_opt}</span></div>",
             unsafe_allow_html=True,
         )
 
@@ -3043,7 +3038,7 @@ with tab1:
 
     if st.session_state.moor_step == 0:
         st.markdown(
-            "<div class='green-opt-hint' style='margin-top:0; margin-bottom:14px;'>💡 Hinweis: Grün markierte Optionen mit ★ kennzeichnen jeweils die beste Option mit dem höchsten wirtschaftlichen Netto-Erlös.</div>",
+            "<div class='green-opt-hint' style='margin-top:0; margin-bottom:14px;'><span class='green-star-icon'>★</span><span>Hinweis: Ein hellgrüner Stern (★) kennzeichnet jeweils die beste Option mit dem höchsten wirtschaftlichen Netto-Erlös.</span></div>",
             unsafe_allow_html=True,
         )
         col_f0, col_b0 = st.columns([2, 1])
