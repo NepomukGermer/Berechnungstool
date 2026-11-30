@@ -2077,7 +2077,6 @@ with tab1:
             else:
                 richtwert_ha = kaufpreis_bundesland_map[bundesland_input]
                 kaufkosten_tmp = richtwert_ha * flaeche_input
-                st.info(f"Kein Kaufpreis bekannt – für **{bundesland_input}** wird mit **{richtwert_ha:,.0f} €/ha** gerechnet.")
             vorbesitzer_ertrag_bekannt = st.checkbox(
                 "Kennen Sie die bisherigen Erträge pro ha und Jahr vom Vorbesitzer?",
                 value=st.session_state.get("moor_vorbesitzer_bekannt_val", False),
