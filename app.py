@@ -72,33 +72,15 @@ WASSERSTAND_BEREICHE = {
     "Schwarzerle": (-50, 10),                         # Zeichnung: Erle (-50 bis +10 cm)
     "Schilf": (-30, 20),                              # Zeichnung: Schilf (-30 bis +20 cm)
     "Torfmoos": (-10, 0),                             # Zeichnung: Torfmoos (-10 bis 0 cm)
-    "Seggen": (-20, 15),                              # Recherche (Großseggenried / Moorwissen): ca. -20 bis +15 cm (typisch -10 bis +15 cm)
-    "Rohrkolben": (0, 40),                            # Recherche (Typha / Moorwissen): 0 bis +40 cm über Flur
-    "Paludi-PV": (-20, 0),                            # Recherche (Moor-PV / Fraunhofer ISE & Landesrichtlinien): ca. -20 bis 0 cm (mind. -10 cm bei Torfmoos)
-}
-
-WASSERSTAND_RICHTWERT = {
-    "Konventionelles Grünland / Acker": -75,
-    "Tierhaltung": -60,
-    "Nasswiese": -45,
-    "Rohrglanzgras": -40,
-    "Schwarzerle": -20,
-    "Schilf": -5,
-    "Torfmoos": -5,
-    "Seggen": 0,
-    "Rohrkolben": 20,
-    "Paludi-PV": -10,
+    "Seggen": (-20, 15),                              # Recherche (Großseggenried / Moorwissen): -20 bis +15 cm
+    "Rohrkolben": (0, 40),                            # Recherche (Typha / Moorwissen): 0 bis +40 cm
+    "Paludi-PV": (-20, 0),                            # Recherche (Moor-PV): -20 bis 0 cm
 }
 
 
-def wasserstand_fuer_bewirtschaftung(bewirtschaftung, verwertung=None):
-    if bewirtschaftung == "Paludi-PV" and verwertung == "Torfmoos":
-        return -5
-    if bewirtschaftung == "Paludi-PV" and verwertung == "Tierhaltung":
-        return -40
-    if bewirtschaftung == "Paludi-PV" and verwertung == "Nasswiese":
-        return -20
-    return WASSERSTAND_RICHTWERT.get(bewirtschaftung, -20)
+def wasserstand_mittelwert(bewirtschaftung):
+    w_min, w_max = WASSERSTAND_BEREICHE.get(bewirtschaftung, (-20, 0))
+    return int(round((w_min + w_max) / 2))
 
 
 def bewirtschaftung_optionen_fuer_moortyp(moor_typ):
@@ -2333,6 +2315,7 @@ with tab1:
     if bew_optionen_aktuell and bewirtschaftung not in bew_optionen_aktuell:
         bewirtschaftung = bew_optionen_aktuell[0]
 
+    wasserstand_cm = st.session_state.get("moor_wasserstand_val", wasserstand_mittelwert(bewirtschaftung))
     etablierungs_art = st.session_state.get("moor_etablierung_val", "Natürliche Sukzession")
     etablierungs_detail = st.session_state.get("moor_etablierung_detail_val", None)
     torfmoos_standort = st.session_state.get("moor_torfmoos_standort_val", "Abgetrocknetes Moor")
@@ -2351,7 +2334,6 @@ with tab1:
     lagerung_geplant = st.session_state.get("moor_lagerung_geplant_val", "Nein")
     lagerung_art = st.session_state.get("moor_lagerung_art_val", None)
 
-    wasserstand_cm = wasserstand_fuer_bewirtschaftung(bewirtschaftung, verwertung)
     w_min_akt, w_max_akt = WASSERSTAND_BEREICHE.get(bewirtschaftung, (-20, 0))
 
     if st.session_state.moor_step >= 1:
@@ -2364,7 +2346,7 @@ with tab1:
         ]
         if st.session_state.moor_step == 2:
             info_teile.append(f"**Bewirtschaftung:** {bewirtschaftung}")
-            info_teile.append(f"**Wasserstand (Richtwert):** {wasserstand_cm:+d} cm ({w_min_akt:+d} bis {w_max_akt:+d} cm)")
+            info_teile.append(f"**Wasserstand:** {wasserstand_cm:+d} cm (Spanne: {w_min_akt:+d} bis {w_max_akt:+d} cm)")
         st.info("📌 **Aktuelle Auswahl:** " + "  |  ".join(info_teile))
 
     if st.session_state.moor_step == 0:
@@ -2452,7 +2434,7 @@ with tab1:
             st.button("← Schritt zurück", on_click=go_back, key="btn_zurueck_1")
         with nav_col2:
             st.button("🏠 Zur Startseite", on_click=go_to_start, key="btn_start_1")
-        st.subheader("Schritt 2 von 3: Bewirtschaftung & Wasserstand aus Anbauart")
+        st.subheader("Schritt 2 von 3: Bewirtschaftung & Wasserstand")
         ertrag_tmp = 0.0
         bew_optionen = bewirtschaftung_optionen_fuer_moortyp(moor_typ)
         aktuelle_bew = bewirtschaftung if bewirtschaftung in bew_optionen else bew_optionen[0]
@@ -2462,12 +2444,32 @@ with tab1:
             index=bew_optionen.index(aktuelle_bew),
             key=f"input_bewirtschaftung_{moor_typ}",
         )
+
+        # Wasserstand-Auswahl direkt zur Bewirtschaftungsart
         w_min_sel, w_max_sel = WASSERSTAND_BEREICHE.get(bew_tmp, (-20, 0))
-        w_richt_sel = WASSERSTAND_RICHTWERT.get(bew_tmp, -20)
-        st.caption(
-            f"💧 **Wasserstand für {bew_tmp}:** Richtwert **{w_richt_sel:+d} cm** "
-            f"(Bereich: **{w_min_sel:+d} bis {w_max_sel:+d} cm**)"
+        w_mittel_sel = wasserstand_mittelwert(bew_tmp)
+        st.markdown(f"**Wasserstand für „{bew_tmp}“ (Spanne: {w_min_sel:+d} cm bis {w_max_sel:+d} cm, Mittelwert: {w_mittel_sel:+d} cm)**")
+        ws_modus = st.radio(
+            "Wie möchten Sie den Wasserstand festlegen?",
+            ["Wert innerhalb der Spanne anklicken / einstellen", "Weiß ich nicht (Mittelwert verwenden)"],
+            key=f"ws_modus_{bew_tmp}",
         )
+        if ws_modus == "Weiß ich nicht (Mittelwert verwenden)":
+            wasserstand_tmp = w_mittel_sel
+            st.info(f"ℹ️ **Weiß ich nicht gewählt:** Als Rechenwert wird der Mittelwert **{wasserstand_tmp:+d} cm** verwendet.")
+        else:
+            spanne_werte = list(range(w_min_sel, w_max_sel + 1, 5))
+            if w_mittel_sel not in spanne_werte:
+                spanne_werte.append(w_mittel_sel)
+                spanne_werte = sorted(set(spanne_werte))
+            default_ws = wasserstand_cm if wasserstand_cm in spanne_werte else w_mittel_sel
+            wasserstand_tmp = st.select_slider(
+                "Gewünschten Wasserstand in der Spanne (cm) anklicken:",
+                options=spanne_werte,
+                value=default_ws,
+                format_func=lambda x: f"{x:+d} cm",
+                key=f"ws_slider_{bew_tmp}",
+            )
 
         etab_tmp = etablierungs_art
         etab_detail_tmp = etablierungs_detail
@@ -2548,6 +2550,7 @@ with tab1:
         if st.button("Weiter →", type="primary", key="btn_weiter_1"):
             st.session_state.moor_ertrag_val = 0.0
             st.session_state.moor_bewirtschaftung_val = bew_tmp
+            st.session_state.moor_wasserstand_val = int(wasserstand_tmp)
             st.session_state.moor_etablierung_val = etab_tmp
             st.session_state.moor_etablierung_detail_val = etab_detail_tmp
             st.session_state.moor_torfmoos_standort_val = torfmoos_standort_tmp
@@ -2902,7 +2905,6 @@ with tab1:
         tier_produktionsziel, tier_mit_vns = tier_produktionsziel_tmp, tier_mit_vns_tmp
         transport_gewuenscht, transport_bekannt, transport_km = transport_gewuenscht_tmp, transport_bekannt_tmp, transport_km_tmp
         lagerung_geplant, lagerung_art = lagerung_geplant_tmp, lagerung_art_tmp
-        wasserstand_cm = wasserstand_fuer_bewirtschaftung(bewirtschaftung, verwertung)
 
     # ==========================================
     # GESAMTAUSWERTUNG MOOR (BAUER & VOLKSWIRTSCHAFT)
