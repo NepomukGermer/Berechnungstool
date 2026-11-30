@@ -65,7 +65,7 @@ def opt_selectbox(label, options, key, aktiv, beste_opt=None, index=None, format
 # ==========================================
 # BERECHNUNGSLOGIK TIERHALTUNG
 # ==========================================
-TIERHALTUNG_EINSTIEG_OPTIONEN = ["Wasserbüffel", "Robustrinder", "Wildgatter", "Vertragsnaturschutz"]
+TIERHALTUNG_EINSTIEG_OPTIONEN = ["Wasserbüffel", "Robustrinder", "Wildgatter"]
 
 
 def tierhaltung_haltungssysteme_fuer(einstieg_art):
@@ -141,17 +141,14 @@ def max_netto_fuer_tierhaltung_teilbaum(
     for ea in einstieg_liste:
         if ea == "Wildgatter":
             ta_kandidaten = ["Wildgatter"]
-        elif ea == "Vertragsnaturschutz":
-            ta_kandidaten = [tier_art] if tier_art in ["Wasserbüffel", "Robustrinder"] else ["Wasserbüffel", "Robustrinder"]
         else:
-            ta_kandidaten = [ea]
+            ta_kandidaten = [tier_art] if tier_art in ["Wasserbüffel", "Robustrinder"] else [ea]
         hs_erlaubt = tierhaltung_haltungssysteme_fuer(ea)
         hs_liste = [haltung_system] if (haltung_system is not None and haltung_system in hs_erlaubt) else hs_erlaubt
         for ta in ta_kandidaten:
             for hs in hs_liste:
                 for pz in pz_liste:
                     for vns in vns_liste:
-                        eff_vns = True if ea == "Vertragsnaturschutz" else vns
                         netto = berechne_tierhaltung_kosten_und_erloes(
                             flaechen_groesse,
                             bisherige_ertraege_pro_ha,
@@ -160,7 +157,7 @@ def max_netto_fuer_tierhaltung_teilbaum(
                             hs,
                             pz,
                             kaufkosten_gesamt,
-                            eff_vns,
+                            vns,
                         )["netto_gesamt"]
                         if bester_netto is None or netto > bester_netto:
                             bester_netto = netto
@@ -179,37 +176,20 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, aktiv=True):
         aktiv=aktiv,
         beste_opt=beste_einstieg,
     )
-    if einstieg_val == "Vertragsnaturschutz":
-        tier_opts = ["Wasserbüffel", "Robustrinder"]
-        beste_tier, _ = beste_option_ermitteln(
-            tier_opts,
-            lambda opt: max_netto_fuer_tierhaltung_teilbaum(
-                flaeche, ertrag, kaufkosten, einstieg_art=einstieg_val, tier_art=opt, mit_vertragsnaturschutz=True
-            ),
-        )
-        tier_val = opt_selectbox(
-            "Welche Tierart wird im Vertragsnaturschutz eingesetzt?",
-            tier_opts,
-            key=f"{prefix}_tier_art_vns",
-            aktiv=aktiv,
-            beste_opt=beste_tier,
-        )
-        mit_vns_val = True
-    else:
-        tier_val = einstieg_val
-        beste_vns_wahl, _ = beste_option_ermitteln(
-            ["Ja", "Nein"],
-            lambda opt: max_netto_fuer_tierhaltung_teilbaum(
-                flaeche, ertrag, kaufkosten, einstieg_art=einstieg_val, tier_art=tier_val, mit_vertragsnaturschutz=(opt == "Ja")
-            ),
-        )
-        vns_wahl_str = st.radio(
-            "Vertragsnaturschutz mit einbeziehen?",
-            ["Ja", "Nein"],
-            format_func=lambda opt: format_radio_option(opt, beste_vns_wahl, aktiv),
-            key=f"{prefix}_mit_vns",
-        )
-        mit_vns_val = vns_wahl_str == "Ja"
+    tier_val = einstieg_val
+    beste_vns_wahl, _ = beste_option_ermitteln(
+        ["Ja", "Nein"],
+        lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+            flaeche, ertrag, kaufkosten, einstieg_art=einstieg_val, tier_art=tier_val, mit_vertragsnaturschutz=(opt == "Ja")
+        ),
+    )
+    vns_wahl_str = st.radio(
+        "Vertragsnaturschutz mit einbeziehen?",
+        ["Ja", "Nein"],
+        format_func=lambda opt: format_radio_option(opt, beste_vns_wahl, aktiv),
+        key=f"{prefix}_mit_vns",
+    )
+    mit_vns_val = vns_wahl_str == "Ja"
 
     hs_opts = tierhaltung_haltungssysteme_fuer(einstieg_val)
     beste_hs, _ = beste_option_ermitteln(
@@ -2375,8 +2355,6 @@ with tab1:
                         format_func=lambda x: f"{x:g} km",
                         key=f"{bewirtschaftung.lower()}_t_km",
                     )
-                else:
-                    st.info("Entfernung unbekannt – es wird mit **10 km** als Referenzdistanz gerechnet.")
             lagerung_geplant_tmp = st.radio("Möchten Sie lagern?", ["Nein", "Ja"], key=f"{bewirtschaftung.lower()}_l_gew")
             if lagerung_geplant_tmp == "Ja":
                 if ef_val in ["Pelletierte Form (mobile Pelletierungsmaschine)", "Brikettierte Form (mobile Brikettierungsmaschine)"] or f_sel in ["Pellets", "Briketts", "Pellets und Briketts"]:
@@ -2406,8 +2384,6 @@ with tab1:
                         format_func=lambda x: f"{x:g} km",
                         key="seggen_transport_km",
                     )
-                else:
-                    st.info("Entfernung unbekannt – es wird mit dem Mittelwert aus **20 km** und **30 km** gerechnet.")
             lagerung_geplant_tmp = st.radio("Möchten Sie lagern?", ["Nein", "Ja"], key="seggen_lagerung_geplant")
             if lagerung_geplant_tmp == "Ja":
                 lagerung_art_tmp = st.selectbox("Wo möchten Sie lagern?", seggen_lager_optionen_fuer_gruppe(grp_s), key="seggen_lagerung_art")
@@ -2436,8 +2412,6 @@ with tab1:
                         format_func=lambda x: f"{x:g} km",
                         key="torf_transport_km",
                     )
-                else:
-                    st.info("Entfernung unbekannt – es wird mit dem Mittelwert aus **20 km** und **30 km** gerechnet.")
             lagerung_geplant_tmp = st.radio("Möchten Sie lagern?", ["Nein", "Ja"], key="torf_lagerung_geplant")
             if lagerung_geplant_tmp == "Ja":
                 torf_lager_opts = ["Miete / BigBag auf befestigtem Platz (8,50 €/t TM)", "Keine zusätzliche Flächenlagerung"]
@@ -2464,8 +2438,6 @@ with tab1:
                             format_func=lambda x: f"{x:g} km",
                             key="pv_torf_transport_km",
                         )
-                    else:
-                        st.info("Entfernung unbekannt – es wird mit dem Mittelwert aus **20 km** und **30 km** gerechnet.")
                 lagerung_geplant_tmp = st.radio("Möchten Sie lagern?", ["Nein", "Ja"], key="pv_torf_lagerung_geplant")
                 if lagerung_geplant_tmp == "Ja":
                     lagerung_art_tmp = st.selectbox(
@@ -2539,8 +2511,6 @@ with tab1:
                             format_func=lambda x: f"{x:g} km",
                             key="nasswiese_transport_km",
                         )
-                    else:
-                        st.info("Entfernung unbekannt – es wird mit dem Mittelwert aus **20 km** und **30 km** gerechnet.")
                 lagerung_geplant_tmp = st.radio("Möchten Sie lagern?", ["Nein", "Ja"], key="nasswiese_lagerung_geplant")
                 if lagerung_geplant_tmp == "Ja":
                     lagerung_art_tmp = st.selectbox(
