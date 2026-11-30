@@ -63,6 +63,77 @@ def opt_selectbox(label, options, key, aktiv, beste_opt=None, index=None, format
 
 
 # ==========================================
+# MOORTYP-FILTER (HOCHMOOR VS. NIEDERMOOR)
+# ==========================================
+def bewirtschaftung_optionen_fuer_moortyp(moor_typ):
+    if moor_typ == "Hochmoor":
+        # Hochmoor: sauer, nährstoffarm -> kein Schilf, Rohrkolben, Rohrglanzgras, Schwarzerle
+        return [
+            "Torfmoos",
+            "Paludi-PV",
+            "Nasswiese",
+            "Tierhaltung",
+            "Seggen",
+        ]
+    if moor_typ == "Niedermoor":
+        # Niedermoor: nährstoffreicher -> kein Torfmoos (Sphagnum benötigt saures Hochmoormilieu)
+        return [
+            "Nasswiese",
+            "Tierhaltung",
+            "Seggen",
+            "Paludi-PV",
+            "Rohrglanzgras",
+            "Schwarzerle",
+            "Schilf",
+            "Rohrkolben",
+        ]
+    return [
+        "Nasswiese",
+        "Tierhaltung",
+        "Seggen",
+        "Torfmoos",
+        "Paludi-PV",
+        "Rohrglanzgras",
+        "Schwarzerle",
+        "Schilf",
+        "Rohrkolben",
+    ]
+
+
+def tierhaltung_optionen_fuer_moortyp(moor_typ):
+    if moor_typ == "Hochmoor":
+        # Auf Hochmoorflächen nur extensive Beweidung mit Robustrindern/Wasserbüffeln, kein Wildgatter
+        return ["Wasserbüffel", "Robustrinder"]
+    return ["Wasserbüffel", "Robustrinder", "Wildgatter"]
+
+
+def paludi_pv_unternutzung_fuer_moortyp(moor_typ):
+    if moor_typ == "Hochmoor":
+        return ["Torfmoos", "Nasswiese", "Tierhaltung", "Ohne Zusatzkultur"]
+    if moor_typ == "Niedermoor":
+        return ["Nasswiese", "Tierhaltung", "Ohne Zusatzkultur"]
+    return ["Torfmoos", "Nasswiese", "Tierhaltung", "Ohne Zusatzkultur"]
+
+
+def nasswiese_pfade_fuer_moortyp(verwertung, moor_typ):
+    eintraege = NASSWIESE_PFADE.get(verwertung, [])
+    if moor_typ == "Hochmoor":
+        # Hochmoor-Nasswiesen sind nährstoffarm (Binsen-/Pfeifengras-/Seggen-Aufwuchs):
+        # kein Proteinkonzentrat, keine intensive Silage/Biogas-Verwertung
+        ausgeschlossen = {"Silage", "Proteinkonzentrat als Futter", "Biogasproduktion"}
+        return [e for e in eintraege if e[0] not in ausgeschlossen]
+    return eintraege
+
+
+def seggen_verwertung_fuer_moortyp(moor_typ):
+    alle = list(SEGGEN_VERWERTUNG_BASIS.keys())
+    if moor_typ == "Hochmoor":
+        # Auf sauren Hochmoorstandorten keine Silage/Biogas-Schnittnutzung
+        return [k for k in alle if not k.startswith("Silage / Biogas-Substrat")]
+    return alle
+
+
+# ==========================================
 # BERECHNUNGSLOGIK TIERHALTUNG
 # ==========================================
 TIERHALTUNG_EINSTIEG_OPTIONEN = ["Wasserbüffel", "Robustrinder", "Wildgatter"]
@@ -133,8 +204,10 @@ def max_netto_fuer_tierhaltung_teilbaum(
     haltung_system=None,
     produktionsziel=None,
     mit_vertragsnaturschutz=None,
+    erlaubte_einstiege=None,
 ):
-    einstieg_liste = [einstieg_art] if einstieg_art is not None else TIERHALTUNG_EINSTIEG_OPTIONEN
+    basis_optionen = erlaubte_einstiege if erlaubte_einstiege is not None else TIERHALTUNG_EINSTIEG_OPTIONEN
+    einstieg_liste = [einstieg_art] if einstieg_art is not None else basis_optionen
     vns_liste = [mit_vertragsnaturschutz] if mit_vertragsnaturschutz is not None else [True, False]
     pz_liste = [produktionsziel] if produktionsziel is not None else ["Fleisch", "Zucht"]
     bester_netto = None
@@ -164,15 +237,18 @@ def max_netto_fuer_tierhaltung_teilbaum(
     return bester_netto if bester_netto is not None else 0.0
 
 
-def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, aktiv=True):
+def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, moor_typ="Weiß ich nicht", aktiv=True):
+    erlaubte_einstiege = tierhaltung_optionen_fuer_moortyp(moor_typ)
     beste_einstieg, _ = beste_option_ermitteln(
-        TIERHALTUNG_EINSTIEG_OPTIONEN,
-        lambda opt: max_netto_fuer_tierhaltung_teilbaum(flaeche, ertrag, kaufkosten, einstieg_art=opt),
+        erlaubte_einstiege,
+        lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+            flaeche, ertrag, kaufkosten, einstieg_art=opt, erlaubte_einstiege=erlaubte_einstiege
+        ),
     )
     einstieg_val = opt_selectbox(
         "Tierart bzw. Nutzungsform wählen:",
-        TIERHALTUNG_EINSTIEG_OPTIONEN,
-        key=f"{prefix}_einstieg_art",
+        erlaubte_einstiege,
+        key=f"{prefix}_einstieg_art_{moor_typ}",
         aktiv=aktiv,
         beste_opt=beste_einstieg,
     )
@@ -180,14 +256,20 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, aktiv=True):
     beste_vns_wahl, _ = beste_option_ermitteln(
         ["Ja", "Nein"],
         lambda opt: max_netto_fuer_tierhaltung_teilbaum(
-            flaeche, ertrag, kaufkosten, einstieg_art=einstieg_val, tier_art=tier_val, mit_vertragsnaturschutz=(opt == "Ja")
+            flaeche,
+            ertrag,
+            kaufkosten,
+            einstieg_art=einstieg_val,
+            tier_art=tier_val,
+            mit_vertragsnaturschutz=(opt == "Ja"),
+            erlaubte_einstiege=erlaubte_einstiege,
         ),
     )
     vns_wahl_str = st.radio(
         "Vertragsnaturschutz mit einbeziehen?",
         ["Ja", "Nein"],
         format_func=lambda opt: format_radio_option(opt, beste_vns_wahl, aktiv),
-        key=f"{prefix}_mit_vns",
+        key=f"{prefix}_mit_vns_{moor_typ}",
     )
     mit_vns_val = vns_wahl_str == "Ja"
 
@@ -202,12 +284,13 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, aktiv=True):
             tier_art=tier_val,
             haltung_system=opt,
             mit_vertragsnaturschutz=mit_vns_val,
+            erlaubte_einstiege=erlaubte_einstiege,
         ),
     )
     hs_val = opt_selectbox(
         "Welches Weide- bzw. Haltungssystem soll eingesetzt werden?",
         hs_opts,
-        key=f"{prefix}_haltung_{einstieg_val}",
+        key=f"{prefix}_haltung_{einstieg_val}_{moor_typ}",
         aktiv=aktiv,
         beste_opt=beste_hs,
     )
@@ -223,13 +306,14 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, aktiv=True):
             haltung_system=hs_val,
             produktionsziel=opt,
             mit_vertragsnaturschutz=mit_vns_val,
+            erlaubte_einstiege=erlaubte_einstiege,
         ),
     )
     pz_val = st.radio(
         "Welches Produktionsziel verfolgen Sie?",
         pz_opts,
         format_func=lambda opt: format_radio_option(opt, beste_pz, aktiv),
-        key=f"{prefix}_produktionsziel",
+        key=f"{prefix}_produktionsziel_{moor_typ}",
     )
     vns_label = " + Vertragsnaturschutz" if mit_vns_val else ""
     folge_label = f"{tier_val}{vns_label} – {hs_val} – {pz_val}"
@@ -1991,7 +2075,10 @@ with tab1:
     vorher_nutzung = st.session_state.get("moor_vorher_val", "Grünland")
     bisherige_ertraege_pro_ha = st.session_state.get("moor_ertrag_val", 800.0)
     kaufkosten_gesamt = st.session_state.get("moor_kaufkosten_val", 0.0)
-    bewirtschaftung = st.session_state.get("moor_bewirtschaftung_val", "Nasswiese")
+    bew_optionen_aktuell = bewirtschaftung_optionen_fuer_moortyp(moor_typ)
+    bewirtschaftung = st.session_state.get("moor_bewirtschaftung_val", bew_optionen_aktuell[0])
+    if bewirtschaftung not in bew_optionen_aktuell:
+        bewirtschaftung = bew_optionen_aktuell[0]
     etablierungs_art = st.session_state.get("moor_etablierung_val", "Natürliche Sukzession")
     etablierungs_detail = st.session_state.get("moor_etablierung_detail_val", None)
     torfmoos_standort = st.session_state.get("moor_torfmoos_standort_val", "Abgetrocknetes Moor")
@@ -2107,6 +2194,10 @@ with tab1:
             if besitz_input == "Muss gekauft werden" and vorbesitzer_ertrag_bekannt:
                 st.session_state.moor_ertrag_val = ertrag_step1_tmp
             st.session_state.moor_vorher_val = vorher_input
+            # Bewirtschaftung auf gültige Optionen für den gewählten Moortyp zurücksetzen
+            erlaubte_bew_neu = bewirtschaftung_optionen_fuer_moortyp(moor_typ_input)
+            if st.session_state.get("moor_bewirtschaftung_val") not in erlaubte_bew_neu:
+                st.session_state.moor_bewirtschaftung_val = erlaubte_bew_neu[0]
             go_next()
             st.rerun()
 
@@ -2126,19 +2217,14 @@ with tab1:
                 step=50.0,
                 key="input_bisher_ertrag",
             )
-        bew_optionen = [
-            "Nasswiese",
-            "Tierhaltung",
-            "Seggen",
-            "Torfmoos",
-            "Paludi-PV",
-            "Rohrglanzgras",
-            "Schwarzerle",
-            "Schilf",
-            "Rohrkolben",
-        ]
-        aktuelle_bew = bewirtschaftung if bewirtschaftung in bew_optionen else "Nasswiese"
-        bew_tmp = st.selectbox("Wie möchten Sie wirtschaften?", bew_optionen, index=bew_optionen.index(aktuelle_bew), key="input_bewirtschaftung")
+        bew_optionen = bewirtschaftung_optionen_fuer_moortyp(moor_typ)
+        aktuelle_bew = bewirtschaftung if bewirtschaftung in bew_optionen else bew_optionen[0]
+        bew_tmp = st.selectbox(
+            "Wie möchten Sie wirtschaften?",
+            bew_optionen,
+            index=bew_optionen.index(aktuelle_bew),
+            key=f"input_bewirtschaftung_{moor_typ}",
+        )
         etab_tmp = etablierungs_art
         etab_detail_tmp = etablierungs_detail
         torfmoos_standort_tmp = torfmoos_standort
@@ -2235,7 +2321,9 @@ with tab1:
 
         if bewirtschaftung == "Tierhaltung":
             verwertung_tmp = "Tierhaltung"
-            th_res = render_tierhaltung_auswahl("direkt_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, aktiv=True)
+            th_res = render_tierhaltung_auswahl(
+                "direkt_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, moor_typ=moor_typ, aktiv=True
+            )
             tier_vermarktung_art_tmp = th_res["einstieg_art"]
             tier_art_tmp = th_res["tier_art"]
             tier_mit_vns_tmp = th_res["mit_vertragsnaturschutz"]
@@ -2368,7 +2456,12 @@ with tab1:
 
         elif bewirtschaftung == "Seggen":
             verwertung_tmp = "Seggen-Verwertung"
-            folge_tmp = st.selectbox("Welche Verwertung / Aufbereitung für Seggen soll erfolgen?", list(SEGGEN_VERWERTUNG_BASIS.keys()), key="sel_folge_seggen")
+            seggen_verw_opts = seggen_verwertung_fuer_moortyp(moor_typ)
+            folge_tmp = st.selectbox(
+                "Welche Verwertung / Aufbereitung für Seggen soll erfolgen?",
+                seggen_verw_opts,
+                key=f"sel_folge_seggen_{moor_typ}",
+            )
             grp_s = SEGGEN_VERWERTUNG_BASIS[folge_tmp][2]
             st.markdown("---")
             st.subheader("Transport & Lagerung (Seggen)")
@@ -2417,10 +2510,11 @@ with tab1:
                 lagerung_art_tmp = st.selectbox("Welche Lagerungsart möchten Sie wählen?", torf_lager_opts, key="torf_lagerung_art")
 
         elif bewirtschaftung == "Paludi-PV":
+            pv_unternutzung_opts = paludi_pv_unternutzung_fuer_moortyp(moor_typ)
             verwertung_tmp = st.selectbox(
                 "Welche landwirtschaftliche Nutzung unter den PV-Anlagen soll erfolgen?",
-                ["Torfmoos", "Nasswiese", "Tierhaltung", "Ohne Zusatzkultur"],
-                key="sel_pv_unternutzung",
+                pv_unternutzung_opts,
+                key=f"sel_pv_unternutzung_{moor_typ}",
             )
             folge_tmp = verwertung_tmp
             if verwertung_tmp == "Torfmoos":
@@ -2445,27 +2539,32 @@ with tab1:
                         key="pv_torf_lagerung_art",
                     )
             elif verwertung_tmp == "Tierhaltung":
-                th_res = render_tierhaltung_auswahl("pv_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, aktiv=True)
+                th_res = render_tierhaltung_auswahl(
+                    "pv_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, moor_typ=moor_typ, aktiv=True
+                )
                 tier_vermarktung_art_tmp = th_res["einstieg_art"]
                 tier_art_tmp = th_res["tier_art"]
                 tier_mit_vns_tmp = th_res["mit_vertragsnaturschutz"]
                 tier_haltung_tmp = th_res["haltung_system"]
                 tier_produktionsziel_tmp = th_res["produktionsziel"]
             elif verwertung_tmp == "Nasswiese":
+                pv_nw_eintraege = nasswiese_pfade_fuer_moortyp("Landwirtschaftliche Nutzung", moor_typ)
                 folge_tmp = st.selectbox(
                     "Welche Nasswiesen-Nutzung unter PV soll erfolgen?",
-                    [e[0] for e in NASSWIESE_PFADE["Landwirtschaftliche Nutzung"]],
-                    key="pv_nw_folge",
+                    [e[0] for e in pv_nw_eintraege],
+                    key=f"pv_nw_folge_{moor_typ}",
                 )
 
         elif bewirtschaftung == "Nasswiese":
             verwertung_tmp = st.selectbox(
                 "Welche Nutzung auf der Nasswiese streben Sie an?",
                 ["Tierhaltung", "Landwirtschaftliche Nutzung", "Stoffliche und industrielle Verwertung", "Energetische Verwertung"],
-                key="sel_verwertung_nasswiese",
+                key=f"sel_verwertung_nasswiese_{moor_typ}",
             )
             if verwertung_tmp == "Tierhaltung":
-                th_res = render_tierhaltung_auswahl("nasswiese_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, aktiv=True)
+                th_res = render_tierhaltung_auswahl(
+                    "nasswiese_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, moor_typ=moor_typ, aktiv=True
+                )
                 tier_vermarktung_art_tmp = th_res["einstieg_art"]
                 tier_art_tmp = th_res["tier_art"]
                 tier_mit_vns_tmp = th_res["mit_vertragsnaturschutz"]
@@ -2473,22 +2572,29 @@ with tab1:
                 tier_produktionsziel_tmp = th_res["produktionsziel"]
                 folge_tmp = th_res["folge"]
             elif verwertung_tmp == "Landwirtschaftliche Nutzung":
+                nw_lw_eintraege = nasswiese_pfade_fuer_moortyp("Landwirtschaftliche Nutzung", moor_typ)
                 folge_tmp = st.selectbox(
                     "Welche landwirtschaftliche Nutzung soll erfolgen?",
-                    [e[0] for e in NASSWIESE_PFADE["Landwirtschaftliche Nutzung"]],
-                    key="nasswiese_landwirtschaft",
+                    [e[0] for e in nw_lw_eintraege],
+                    key=f"nasswiese_landwirtschaft_{moor_typ}",
                 )
             elif verwertung_tmp == "Stoffliche und industrielle Verwertung":
+                nw_st_eintraege = nasswiese_pfade_fuer_moortyp("Stoffliche und industrielle Verwertung", moor_typ)
                 folge_tmp = st.selectbox(
                     "Welche stoffliche und industrielle Verwertung soll erfolgen?",
-                    [e[0] for e in NASSWIESE_PFADE["Stoffliche und industrielle Verwertung"]],
-                    key="nasswiese_stofflich",
+                    [e[0] for e in nw_st_eintraege],
+                    key=f"nasswiese_stofflich_{moor_typ}",
                 )
             elif verwertung_tmp == "Energetische Verwertung":
+                nw_en_eintraege = nasswiese_pfade_fuer_moortyp("Energetische Verwertung", moor_typ)
+                nw_en_opts = []
+                for e in nw_en_eintraege:
+                    if e[0] not in nw_en_opts:
+                        nw_en_opts.append(e[0])
                 folge_tmp = st.selectbox(
                     "Welche energetische Verwertung soll erfolgen?",
-                    ["Biogasproduktion", "Brennstoff-Pellets / Briketts", "Direkte Verbrennung", "Pflanzenkohle"],
-                    key="nasswiese_energetisch",
+                    nw_en_opts,
+                    key=f"nasswiese_energetisch_{moor_typ}",
                 )
                 if folge_tmp == "Direkte Verbrennung":
                     unter_folge_tmp = st.radio(
