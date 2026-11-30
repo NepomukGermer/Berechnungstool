@@ -111,7 +111,7 @@ def berechne_tierhaltung_kosten_und_erloes(
                 tier_kosten_ha = 1078.00 if pz == "Zucht" else 1437.00
                 markterloes_ha = 710.00 if pz == "Zucht" else 1146.50
     erloes_ha = markterloes_ha + vns_erloes_ha
-    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
+    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 50.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_pro_ha = bereitstellung_ha + tier_kosten_ha + kauf_annuitaet_pro_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_pro_ha) * flaechen_groesse
     return {
@@ -267,7 +267,7 @@ def berechne_schwarzerle_kosten_und_erloes(
         else:
             erloes_ha = 190.00
 
-    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
+    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 50.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_pro_ha = etab_ha + eingriff_ha + ernte_ha + laufend_ha + kauf_annuitaet_pro_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_pro_ha) * flaechen_groesse
 
@@ -583,7 +583,7 @@ def berechne_rohrglanzgras_kosten_und_erloes(
         etablierungs_art, mahd_zeitpunkt, ernteform_biomasse, verwertung, folge_auswahl, ballen_winter_option
     )
 
-    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
+    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 50.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_pro_ha = etab_ha + laufend_ha + ernte_ha + endprodukt_ha + transport_ha + lager_ha + kauf_annuitaet_pro_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_pro_ha) * flaechen_groesse
 
@@ -1042,7 +1042,7 @@ def berechne_schilf_netto_pro_ha(
     elif folge_auswahl == "Dünger" or verwertung == "Organischer Dünger":
         nutzung_erloes_pro_ha_jahr = 300.00 if ist_sommer else 160.00
 
-    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
+    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 50.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_pro_ha = (
         etablierung_kosten_pro_ha_jahr
         + laufende_kosten_pro_ha_jahr
@@ -1516,7 +1516,7 @@ def berechne_rohrkolben_kosten_und_erloes(
         etablierungs_art, mahd_zeitpunkt, ernteform_biomasse, verwertung, folge_auswahl, ballen_winter_option
     )
 
-    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
+    kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 50.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_pro_ha = etab_ha + laufend_ha + ernte_ha + endprodukt_ha + transport_ha + lager_ha + kauf_annuitaet_pro_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_pro_ha) * flaechen_groesse
 
@@ -1700,7 +1700,7 @@ def berechne_seggen_kosten_und_erloes(
     t_kost = t_basis * faktor
     l_kost = l_basis * faktor
     erloes_ha = e_basis * faktor
-    kauf_ann_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
+    kauf_ann_ha = (kaufkosten_gesamt / 50.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_bauer_ha = etab_kost + k_prod + t_kost + l_kost + kauf_ann_ha
     kosten_volk_ha = 850.0 + etab_kost + k_prod + l_kost + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_bauer_ha) * flaechen_groesse
@@ -1832,7 +1832,7 @@ def berechne_torfmoos_kosten_und_erloes(
         l_zusatz += 42.50 if lager_art == "Miete / BigBag auf befestigtem Platz (8,50 €/t TM)" else 0.0
         if mit_sonnentau == "Ja":
             l_zusatz += 175.0
-    kauf_ann_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
+    kauf_ann_ha = (kaufkosten_gesamt / 50.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_bauer_ha = kosten_basis + t_zusatz + l_zusatz + kauf_ann_ha
     kosten_volk_ha = 850.0 + kosten_basis + l_zusatz + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_basis) - kosten_bauer_ha) * flaechen_groesse
@@ -1965,7 +1965,7 @@ def berechne_nasswiese_biomasse_kosten_und_erloes(
             break
     t_kost = nasswiese_transport_kosten_ha(verwertung, folge, unter_folge, transport_gewuenscht, transport_bekannt, transport_km)
     l_kost = nasswiese_lager_kosten_ha(verwertung, folge, unter_folge, lagerung_geplant, lagerung_art)
-    kauf_ann_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
+    kauf_ann_ha = (kaufkosten_gesamt / 50.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_bauer_ha = k_basis + t_kost + l_kost + kauf_ann_ha
     kosten_volk_ha = 850.0 + k_basis + l_kost + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + e_basis) - kosten_bauer_ha) * flaechen_groesse
@@ -2541,7 +2541,7 @@ with tab1:
     moor_basis_co2 = {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 22.0}[moor_typ]
     vorher_aufschlag = 1.15 if vorher_nutzung == "Ackerland" else 1.0
     co2_minderung_moor = flaechen_groesse * moor_basis_co2 * vorher_aufschlag
-    kauf_annuitaet_jahr = kaufkosten_gesamt / 10.0
+    kauf_annuitaet_jahr = kaufkosten_gesamt / 50.0
 
     if (
         bewirtschaftung == "Tierhaltung"
