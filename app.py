@@ -33,9 +33,9 @@ def get_theme_palette(dark: bool) -> dict:
             "step_done_bg": "#172538",
             "step_done_border": "#60a5fa",
             "step_done_num": "#93c5fd",
-            "best_fg": "#4ade80",
-            "best_bg": "#132e22",
-            "best_border": "#22c55e",
+            "green_hint": "#4ade80",
+            "green_badge_bg": "#14532d",
+            "green_badge_border": "#22c55e",
             "alert_info_bg": "#172538",
             "alert_info_border": "#3b82f6",
             "alert_success_bg": "#132a24",
@@ -75,9 +75,9 @@ def get_theme_palette(dark: bool) -> dict:
         "step_done_bg": "#f0f9ff",
         "step_done_border": "#38bdf8",
         "step_done_num": "#0369a1",
-        "best_fg": "#86efac",
-        "best_bg": "#14532d",
-        "best_border": "#22c55e",
+        "green_hint": "#15803d",
+        "green_badge_bg": "#dcfce7",
+        "green_badge_border": "#16a34a",
         "alert_info_bg": "#eff6ff",
         "alert_info_border": "#3b82f6",
         "alert_success_bg": "#ecfdf5",
@@ -136,35 +136,6 @@ def apply_custom_design(p: dict):
         [data-testid="stRadio"] label p,
         [data-testid="stRadio"] div[role="radiogroup"] label div {{
             color: {p["label_text"]} !important;
-            opacity: 1 !important;
-        }}
-
-        /* Beste Anklickmöglichkeit (Radio-Option mit ★) in beiden Modi hellgrün hervorheben */
-        [data-testid="stRadio"] div[role="radiogroup"] label:has(span:contains("★")),
-        [data-testid="stRadio"] div[role="radiogroup"] label[data-checked="true"]:has(*) {{
-            border-radius: 8px;
-        }}
-        /* Da :contains() in CSS nicht überall greift, nutzen wir den konkreten Optionstext über Attribut-/Strukturselektoren */
-        [data-testid="stRadio"] div[role="radiogroup"] label {{
-            padding: 4px 8px;
-            border-radius: 8px;
-            margin-bottom: 2px;
-        }}
-
-        /* Beste Selectbox-Auswahl direkt in der Selectbox hellgrün einfärben */
-        .best-select-marker {{
-            display: none;
-        }}
-        div[data-testid="stElementContainer"]:has(.best-select-marker) + div[data-testid="stElementContainer"] [data-testid="stSelectbox"] div[data-baseweb="select"] > div {{
-            background-color: {p["best_bg"]} !important;
-            border: 1.5px solid {p["best_border"]} !important;
-        }}
-        div[data-testid="stElementContainer"]:has(.best-select-marker) + div[data-testid="stElementContainer"] [data-testid="stSelectbox"] div[data-baseweb="select"] span,
-        div[data-testid="stElementContainer"]:has(.best-select-marker) + div[data-testid="stElementContainer"] [data-testid="stSelectbox"] div[data-baseweb="select"] div,
-        div[data-testid="stElementContainer"]:has(.best-select-marker) + div[data-testid="stElementContainer"] [data-testid="stSelectbox"] svg {{
-            color: {p["best_fg"]} !important;
-            fill: {p["best_fg"]} !important;
-            font-weight: 700 !important;
             opacity: 1 !important;
         }}
 
@@ -230,9 +201,9 @@ def apply_custom_design(p: dict):
         /* Grüner Empfehlungs-Hinweis unter Dropdowns & Radios */
         .green-opt-hint {{
             display: inline-block;
-            background-color: {p["best_bg"]} !important;
-            border: 1px solid {p["best_border"]} !important;
-            color: {p["best_fg"]} !important;
+            background-color: {p["green_badge_bg"]} !important;
+            border: 1px solid {p["green_badge_border"]} !important;
+            color: {p["green_hint"]} !important;
             padding: 3px 10px !important;
             border-radius: 8px !important;
             font-size: 0.85rem !important;
@@ -355,7 +326,7 @@ def apply_custom_design(p: dict):
         }}
         div[data-testid="stMetric"] [data-testid="stMetricDelta"],
         div[data-testid="stMetric"] [data-testid="stMetricDelta"] * {{
-            color: {p["best_fg"]} !important;
+            color: {p["green_hint"]} !important;
             font-weight: 700 !important;
             opacity: 1 !important;
         }}
@@ -545,44 +516,8 @@ def beste_option_ermitteln(optionen, bewertungs_fn):
 
 def format_radio_option(opt, beste_opt, aktiv):
     if aktiv and opt == beste_opt:
-        return f"★ {opt} (Beste Option)"
+        return f"{opt}  ★ (Höchster Erlös)"
     return opt
-
-
-def mark_best_radio(key: str, beste_opt, aktiv: bool, p: dict, format_func=None):
-    """Färbt die beste Radio-Anklickmöglichkeit im DOM direkt hellgrün ein."""
-    if not aktiv or beste_opt is None:
-        return
-    best_label_txt = format_func(beste_opt) if format_func is not None else str(beste_opt)
-    best_label_txt_escaped = (
-        best_label_txt.replace("\\", "\\\\").replace("'", "\\'").replace('"', '\\"')
-    )
-    st.markdown(
-        f"""
-        <script>
-        (function() {{
-            const radios = document.querySelectorAll('[data-testid="stRadio"]');
-            radios.forEach((radioGroup) => {{
-                const labels = radioGroup.querySelectorAll('div[role="radiogroup"] label');
-                labels.forEach((lbl) => {{
-                    const txt = (lbl.innerText || '').trim();
-                    if (txt === '{best_label_txt_escaped}' || txt.includes('★')) {{
-                        lbl.style.backgroundColor = '{p["best_bg"]}';
-                        lbl.style.border = '1.5px solid {p["best_border"]}';
-                        lbl.style.borderRadius = '8px';
-                        lbl.style.padding = '4px 10px';
-                        lbl.querySelectorAll('*').forEach((el) => {{
-                            el.style.color = '{p["best_fg"]}';
-                            el.style.fontWeight = '700';
-                        }});
-                    }}
-                }});
-            }});
-        }})();
-        </script>
-        """,
-        unsafe_allow_html=True,
-    )
 
 
 def render_kleinen_gruenen_hinweis(beste_opt, aktiv, p: dict):
@@ -602,12 +537,6 @@ def opt_selectbox(label, options, key, aktiv, p: dict, beste_opt=None, index=Non
     kwargs = {"index": default_idx, "key": key}
     if format_func is not None:
         kwargs["format_func"] = format_func
-
-    aktueller_wert = st.session_state.get(key, options[default_idx] if options else None)
-    ist_beste_aktiv = aktiv and beste_opt is not None and aktueller_wert == beste_opt
-    if ist_beste_aktiv:
-        st.markdown("<span class='best-select-marker'></span>", unsafe_allow_html=True)
-
     val = st.selectbox(label, options, **kwargs)
     anzeige = beste_label if beste_label is not None else beste_opt
     render_kleinen_gruenen_hinweis(anzeige, aktiv, p)
@@ -1094,13 +1023,6 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, p: dict, moo
         format_func=lambda opt: format_radio_option(opt, beste_vns_wahl, aktiv),
         key=f"{prefix}_mit_vns_{moor_typ}",
     )
-    mark_best_radio(
-        f"{prefix}_mit_vns_{moor_typ}",
-        beste_vns_wahl,
-        aktiv,
-        p,
-        format_func=lambda opt: format_radio_option(opt, beste_vns_wahl, aktiv),
-    )
     render_kleinen_gruenen_hinweis(beste_vns_wahl, aktiv, p)
     mit_vns_val = vns_wahl_str == "Ja"
 
@@ -1148,13 +1070,6 @@ def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, p: dict, moo
         pz_opts,
         format_func=lambda opt: format_radio_option(opt, beste_pz, aktiv),
         key=f"{prefix}_produktionsziel_{moor_typ}",
-    )
-    mark_best_radio(
-        f"{prefix}_produktionsziel_{moor_typ}",
-        beste_pz,
-        aktiv,
-        p,
-        format_func=lambda opt: format_radio_option(opt, beste_pz, aktiv),
     )
     render_kleinen_gruenen_hinweis(beste_pz, aktiv, p)
     vns_label = " + Vertragsnaturschutz" if mit_vns_val else ""
@@ -3064,7 +2979,7 @@ with tab1:
 
     if st.session_state.moor_step == 0:
         st.markdown(
-            f"<div class='green-opt-hint' style='margin-top:0; margin-bottom:14px;'>💡 Hinweis: Grün markierte Optionen mit ★ kennzeichnen jeweils die beste Option mit dem höchsten wirtschaftlichen Netto-Erlös.</div>",
+            f"<div class='green-opt-hint' style='margin-top:0; margin-bottom:14px;'>💡 Hinweis: Grün markierte Hinweise mit ★ kennzeichnen jeweils die Option mit dem höchsten wirtschaftlichen Netto-Erlös.</div>",
             unsafe_allow_html=True,
         )
         col_f0, col_b0 = st.columns([2, 1])
@@ -3203,13 +3118,6 @@ with tab1:
                 format_func=lambda opt: format_radio_option(opt, beste_seggen_etab, True),
                 key="input_seggen_etab",
             )
-            mark_best_radio(
-                "input_seggen_etab",
-                beste_seggen_etab,
-                True,
-                palette,
-                format_func=lambda opt: format_radio_option(opt, beste_seggen_etab, True),
-            )
             render_kleinen_gruenen_hinweis(beste_seggen_etab, True, palette)
         elif bew_tmp == "Torfmoos":
             torfmoos_etab_opts = ["Ansaat", "Anpflanzung"]
@@ -3246,13 +3154,6 @@ with tab1:
                 format_func=lambda opt: format_radio_option(opt, beste_tm_sonne, True),
                 key="input_torfmoos_sonnentau",
             )
-            mark_best_radio(
-                "input_torfmoos_sonnentau",
-                beste_tm_sonne,
-                True,
-                palette,
-                format_func=lambda opt: format_radio_option(opt, beste_tm_sonne, True),
-            )
             render_kleinen_gruenen_hinweis(beste_tm_sonne, True, palette)
         elif bew_tmp in ["Schwarzerle", "Rohrglanzgras", "Schilf", "Rohrkolben"]:
             etab_opts = ["Natürliche Sukzession", "Erstetablierung"]
@@ -3278,13 +3179,6 @@ with tab1:
                 index=etab_opts.index(etablierungs_art) if etablierungs_art in etab_opts else 0,
                 format_func=lambda opt: format_radio_option(opt, beste_etab, True),
                 key=f"input_{bew_tmp.lower()}_etab",
-            )
-            mark_best_radio(
-                f"input_{bew_tmp.lower()}_etab",
-                beste_etab,
-                True,
-                palette,
-                format_func=lambda opt: format_radio_option(opt, beste_etab, True),
             )
             render_kleinen_gruenen_hinweis(beste_etab, True, palette)
             if bew_tmp == "Schilf" and etab_tmp == "Erstetablierung":
@@ -3366,13 +3260,6 @@ with tab1:
                 format_func=lambda opt: format_radio_option(opt, beste_umt, True),
                 key="sel_umtrieb_schwarzerle",
             )
-            mark_best_radio(
-                "sel_umtrieb_schwarzerle",
-                beste_umt,
-                True,
-                palette,
-                format_func=lambda opt: format_radio_option(opt, beste_umt, True),
-            )
             render_kleinen_gruenen_hinweis(beste_umt, True, palette)
             verw_opts = ["Mit Stammholz", "Nur Brenn-/Industrieholz"] if umtrieb_val == "Langumtrieb" else ["Industrie-/Brennholz"]
             beste_verw_se, _ = beste_option_ermitteln(
@@ -3414,13 +3301,6 @@ with tab1:
                 mahd_opts,
                 format_func=lambda opt: format_radio_option(opt, beste_mahd, True),
                 key=f"sel_mahd_{bewirtschaftung.lower()}",
-            )
-            mark_best_radio(
-                f"sel_mahd_{bewirtschaftung.lower()}",
-                beste_mahd,
-                True,
-                palette,
-                format_func=lambda opt: format_radio_option(opt, beste_mahd, True),
             )
             render_kleinen_gruenen_hinweis(beste_mahd, True, palette)
 
@@ -3936,101 +3816,107 @@ with tab1:
             st.metric(label="Netto-Ertrag Bauer (Erlös inkl. Förderung - Kosten)", value=f"{netto_ertrag_moor:,.2f} €/Jahr")
             st.metric(label="Netto-Erlös pro Tonne CO₂ (Bauer)", value=f"{netto_pro_t_bauer:,.2f} € / t CO₂")
         with col2:
-            st.metric(label="Kosten / Jahr (Volkswirtschaft / Fördergelder)", value=f"{kosten_volk_jahr:,.2f} €/Jahr")
-            st.metric(label="Eingesparte CO₂-Folgekosten (Volkswirtschaft)", value=f"{erloes_volk_jahr:,.2f} €/Jahr")
-            st.metric(label="Netto-Effekt Volkswirtschaft", value=f"{netto_volk_jahr:,.2f} €/Jahr")
-            st.metric(label="Kosten pro Tonne CO₂ (Volkswirtschaft)", value=f"{kosten_pro_t_volk:,.2f} € / t CO₂")
+            st.metric(
+                label="Volkswirtschaftliche Erlöse (eingesparte CO₂-Folgekosten)",
+                value=f"{erloes_volk_jahr:,.2f} €/Jahr",
+                delta=f"{co2_schadenskosten_satz:,.0f} €/t CO₂",
+            )
+            st.metric(label="Volkswirtschaftliche Kosten (Fördergelder)", value=f"{kosten_volk_jahr:,.2f} €/Jahr")
+            st.metric(label="Volkswirtschaftlicher Netto-Nutzen / Jahr", value=f"{netto_volk_jahr:,.2f} €/Jahr")
+            st.metric(label="Förderkosten pro Tonne CO₂ (Volkswirtschaft)", value=f"{kosten_pro_t_volk:,.2f} € / t CO₂")
 
-        fig_moor = go.Figure(
-            data=[
-                go.Bar(name="Markterlös (€/a)", x=["Bauer"], y=[markterloes_moor_jahr], marker_color="#10b981"),
-                go.Bar(name="Fördergelder (€/a)", x=["Bauer", "Volkswirtschaft"], y=[foerderung_gesamt_jahr, kosten_volk_jahr], marker_color="#3b82f6"),
-                go.Bar(name="Kosten (€/a)", x=["Bauer"], y=[kosten_bauer_jahr], marker_color="#ef4444"),
-                go.Bar(name="Eingesparte CO₂-Schäden (€/a)", x=["Volkswirtschaft"], y=[erloes_volk_jahr], marker_color="#0ea5e9"),
-            ]
-        )
-        fig_moor.update_layout(
-            barmode="group",
-            title="Jahreswerte: Bauer vs. Volkswirtschaft",
-            yaxis_title="EUR / Jahr",
-            template=palette["plotly_template"],
-            paper_bgcolor=palette["plotly_paper"],
-            plot_bgcolor=palette["plotly_plot"],
-            font=dict(color=palette["text"]),
-        )
-        st.plotly_chart(fig_moor, use_container_width=True)
+        if bewirtschaftung == "Paludi-PV":
+            strom_erzeugung_mwh = flaechen_groesse * PV_STROM_MWH_HA.get(bundesland, 450.0)
+            st.info(
+                f"⚡ **Durchschnittliche PV-Stromerzeugung ({bundesland}):** {strom_erzeugung_mwh:,.1f} MWh/Jahr ({PV_STROM_MWH_HA.get(bundesland, 450.0):,.1f} MWh/ha/a)"
+            )
 
 with tab2:
-    st.header("BECCS (Bioenergy with Carbon Capture and Storage)")
+    st.header("BECCS-Berechnung (Carbon Capture & Storage)")
     col_b_left, col_b_right = st.columns([1.5, 1.0])
-    with col_b_left:
-        biomasse_menge = st.number_input("Biomasse-Einsatz (t Trockenmasse / Jahr)", min_value=0.0, value=10000.0, step=500.0)
-        co2_faktor_biomasse = st.number_input("CO₂-Gehalt / Abscheidepotenzial (t CO₂ / t Biomasse)", min_value=0.0, value=1.5, step=0.1)
-        abscheiderate = st.slider("CO₂-Abscheiderate (%)", min_value=0, max_value=100, value=90)
-        capex_opex_pro_t = st.number_input("Spezifische BECCS-Kosten (€ / t abgeschiedenes CO₂)", min_value=0.0, value=110.0, step=5.0)
-        co2_preis_beccs = st.number_input("CO₂-Zertifikatspreis / Vergütung (€ / t CO₂)", min_value=0.0, value=150.0, step=5.0)
     with col_b_right:
-        render_hover_bild("beccs_anlage", "BECCS-Prozesskette", "Nachhaltige Biomasse + Geologische Speicherung")
+        render_hover_bild("beccs_anlage", "BECCS-Prozesskette", "Abscheidung, Biomassepfad & Speicherung")
+    with col_b_left:
+        beccs_technologie = st.selectbox(
+            "Technologie zur CO₂-Abscheidung:",
+            ["Aminwäsche (Post-Combustion)", "Oxyfuel-Verfahren", "Druckwechseladsorption (PSA)"],
+            key="beccs_tech",
+        )
+        bauflaeche = st.number_input("Baufläche der BECCS-Anlage (m²):", min_value=0.0, value=2500.0, step=100.0, key="beccs_flaeche")
+        biomasse_herkunft = st.selectbox(
+            "Herkunft der Biomasse:",
+            ["Regional (< 50 km)", "National (50 - 200 km)", "International (> 200 km)"],
+            key="beccs_herkunft",
+        )
+        biomasse_art = st.selectbox(
+            "Woraus besteht die Biomasse (Zusammensetzung):",
+            ["Forstrestholz / Altholz", "Landwirtschaftliche Reststoffe (Stroh)", "Spezielle Energiepflanzen (Miscanthus)"],
+            key="beccs_art",
+        )
+        biomasse_menge = st.number_input("Biomasse-Einsatz (t/Jahr):", min_value=0.0, value=5000.0, step=100.0, key="beccs_biomasse")
+        abscheide_grad = st.slider("CO₂-Abscheidegrad (%):", min_value=50, max_value=100, value=90, key="beccs_grad")
+        co2_preis = st.number_input("Aktueller CO₂-Zertifikatspreis (€/t CO₂):", min_value=0.0, value=120.0, step=5.0, key="beccs_preis")
 
-    co2_entfernung_beccs = biomasse_menge * co2_faktor_biomasse * (abscheiderate / 100.0)
-    kosten_beccs_jahr = co2_entfernung_beccs * capex_opex_pro_t
-    erloes_beccs_jahr = co2_entfernung_beccs * co2_preis_beccs
-    netto_beccs_jahr = erloes_beccs_jahr - kosten_beccs_jahr
-    kosten_pro_t_beccs = (kosten_beccs_jahr / co2_entfernung_beccs) if co2_entfernung_beccs > 0 else 0.0
+    tech_kosten_faktor = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}[beccs_technologie]
+    herkunft_faktor = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}[biomasse_herkunft]
+    biomasse_faktor = {"Forstrestholz / Altholz": 15.0, "Landwirtschaftliche Reststoffe (Stroh)": 20.0, "Spezielle Energiepflanzen (Miscanthus)": 40.0}[biomasse_art]
+    flaechen_kosten_jahr = bauflaeche * 15.0
+    co2_abgeschieden = biomasse_menge * 1.2 * (abscheide_grad / 100)
+    gesamtkosten_jahr_beccs = ((tech_kosten_faktor + herkunft_faktor + biomasse_faktor) * co2_abgeschieden + flaechen_kosten_jahr) if co2_abgeschieden > 0 else 0.0
+    kosten_pro_tonne_beccs = (gesamtkosten_jahr_beccs / co2_abgeschieden) if co2_abgeschieden > 0 else 0.0
+    co2_erloes_beccs = co2_abgeschieden * co2_preis
+    gewinn_verlust_beccs = co2_erloes_beccs - gesamtkosten_jahr_beccs
+    beccs_volk_kosten_jahr = gesamtkosten_jahr_beccs * 0.4
+    beccs_volk_erloes_jahr = co2_abgeschieden * co2_schadenskosten_satz
 
-    b1, b2, b3, b4 = st.columns(4)
-    b1.metric("Entferntes CO₂", f"{co2_entfernung_beccs:,.1f} t/Jahr")
-    b2.metric("Kosten / Jahr", f"{kosten_beccs_jahr:,.0f} €")
-    b3.metric("Erlöse / Jahr", f"{erloes_beccs_jahr:,.0f} €")
-    b4.metric("Netto / Jahr", f"{netto_beccs_jahr:,.0f} €", delta=f"{kosten_pro_t_beccs:,.1f} €/t CO₂")
+    st.markdown("---")
+    col1, col2 = st.columns(2)
+    with col1:
+        st.metric(label="Abgeschiedenes CO₂", value=f"{co2_abgeschieden:,.1f} t/Jahr")
+        st.metric(label="Gesamtkosten / Jahr (Firma)", value=f"{gesamtkosten_jahr_beccs:,.2f} €")
+    with col2:
+        st.metric(label="Kosten pro Tonne CO₂", value=f"{kosten_pro_tonne_beccs:,.2f} € / t CO₂")
+        st.metric(label="Netto-Ertrag (Erlös - Kosten)", value=f"{gewinn_verlust_beccs:,.2f} €")
 
 with tab3:
-    st.header("Vergleich: Moor-Wiedervernässung vs. BECCS")
-    vergleich_df = {
-        "Kennzahl": [
-            "CO₂-Minderung / -Entfernung (t/Jahr)",
-            "Kosten / Jahr (€)",
-            "Erlöse / Jahr (€)",
-            "Netto / Jahr (€)",
-            "Spezifische Kosten (€ / t CO₂)",
-        ],
-        "Moor (Bauer)": [
-            round(co2_minderung_moor, 1),
-            round(kosten_bauer_jahr, 0),
-            round(gesamterloes_bauer_jahr, 0),
-            round(netto_ertrag_moor, 0),
-            round((kosten_bauer_jahr / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0, 2),
-        ],
-        "Moor (Volkswirtschaft)": [
-            round(co2_minderung_moor, 1),
-            round(kosten_volk_jahr, 0),
-            round(erloes_volk_jahr, 0),
-            round(netto_volk_jahr, 0),
-            round(kosten_pro_t_volk, 2),
-        ],
-        "BECCS": [
-            round(co2_entfernung_beccs, 1),
-            round(kosten_beccs_jahr, 0),
-            round(erloes_beccs_jahr, 0),
-            round(netto_beccs_jahr, 0),
-            round(kosten_pro_t_beccs, 2),
-        ],
-    }
-    st.dataframe(vergleich_df, use_container_width=True)
+    st.header("Direkter Vergleich: Moor vs. BECCS")
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        st.metric(label="CO₂-Minderung: Moor vs. BECCS", value=f"{co2_minderung_moor:,.0f} t vs. {co2_abgeschieden:,.0f} t")
+    with col2:
+        st.metric(label="Netto-Erlös / t CO₂: Moor (Bauer)", value=f"{netto_pro_t_bauer:,.2f} € / t CO₂")
+    with col3:
+        st.metric(label="Kosten / t CO₂: BECCS", value=f"{kosten_pro_tonne_beccs:,.2f} € / t CO₂")
 
-    fig_cmp = go.Figure(
+    st.markdown("---")
+    st.subheader("Volkswirtschaftliche Kosten-Nutzen-Gegenüberstellung (€ / Jahr)")
+    fig_vw = go.Figure(
         data=[
-            go.Bar(name="Moor (Bauer)", x=["CO₂ (t/a)", "Kosten (€/a)", "Erlöse (€/a)", "Netto (€/a)"], y=[co2_minderung_moor, kosten_bauer_jahr, gesamterloes_bauer_jahr, netto_ertrag_moor], marker_color="#10b981"),
-            go.Bar(name="Moor (Volkswirtschaft)", x=["CO₂ (t/a)", "Kosten (€/a)", "Erlöse (€/a)", "Netto (€/a)"], y=[co2_minderung_moor, kosten_volk_jahr, erloes_volk_jahr, netto_volk_jahr], marker_color="#0ea5e9"),
-            go.Bar(name="BECCS", x=["CO₂ (t/a)", "Kosten (€/a)", "Erlöse (€/a)", "Netto (€/a)"], y=[co2_entfernung_beccs, kosten_beccs_jahr, erloes_beccs_jahr, netto_beccs_jahr], marker_color="#3b82f6"),
+            go.Bar(
+                name="Volkswirtschaftliche Kosten (Förderung / Subvention)",
+                x=["Moor-Wiedervernässung", "BECCS-Anlage"],
+                y=[kosten_volk_jahr, beccs_volk_kosten_jahr],
+                marker_color="#ef4444",
+                text=[f"{kosten_volk_jahr:,.0f} €", f"{beccs_volk_kosten_jahr:,.0f} €"],
+                textposition="auto",
+            ),
+            go.Bar(
+                name="Volkswirtschaftliche Erlöse (vermiedene CO₂-Folgekosten)",
+                x=["Moor-Wiedervernässung", "BECCS-Anlage"],
+                y=[erloes_volk_jahr, beccs_volk_erloes_jahr],
+                marker_color="#10b981",
+                text=[f"{erloes_volk_jahr:,.0f} €", f"{beccs_volk_erloes_jahr:,.0f} €"],
+                textposition="auto",
+            ),
         ]
     )
-    fig_cmp.update_layout(
+    fig_vw.update_layout(
         barmode="group",
-        title="Direkter Vergleich: Moor-Wiedervernässung vs. BECCS",
+        yaxis_title="Betrag in € / Jahr",
         template=palette["plotly_template"],
         paper_bgcolor=palette["plotly_paper"],
         plot_bgcolor=palette["plotly_plot"],
         font=dict(color=palette["text"]),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
     )
-    st.plotly_chart(fig_cmp, use_container_width=True)
+    st.plotly_chart(fig_vw, use_container_width=True)
