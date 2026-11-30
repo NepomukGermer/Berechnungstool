@@ -83,18 +83,15 @@ def wasserstand_mittelwert(bewirtschaftung):
 
 
 def render_wasserstand_pegel_skala(bewirtschaftung, w_min, w_max):
-    # Gesamtskala von -100 cm (unten) bis +50 cm (oben), 0 cm = Geländeoberkante
     skala_min = -100
     skala_max = 50
     gesamt_spanne = skala_max - skala_min  # 150 cm
 
-    # Prozentuale Positionen von oben (0% = +50 cm, 100% = -100 cm)
     null_linie_top = ((skala_max - 0) / gesamt_spanne) * 100.0
     bereich_top = ((skala_max - w_max) / gesamt_spanne) * 100.0
     bereich_height = max(2.5, ((w_max - w_min) / gesamt_spanne) * 100.0)
 
-    # Ticks für die Pegellatte (+40 bis -100 in 10er-Schritten)
-    ticks_html = ""
+    ticks_teile = []
     for val in range(40, -101, -10):
         top_pct = ((skala_max - val) / gesamt_spanne) * 100.0
         ist_null = val == 0
@@ -103,74 +100,49 @@ def render_wasserstand_pegel_skala(bewirtschaftung, w_min, w_max):
         schrift = "700" if ist_null else "600"
         label_txt = "0 cm (Flur)" if ist_null else f"{val:+d} cm"
         strich_w = "18px" if ist_null else "11px"
-        ticks_html += f"""
-        <div style="position:absolute; top:{top_pct:.2f}%; left:0; right:0; transform:translateY(-50%); display:flex; align-items:center;">
-            <div style="width:{strich_w}; height:2px; background:{farbe};"></div>
-            <span style="margin-left:6px; font-size:0.74rem; font-weight:{schrift}; color:{farbe}; white-space:nowrap;">{label_txt}</span>
-        </div>
-        """
+        y_shift = "0%" if val == -100 else ("-100%" if val == 50 else "-50%")
+        ticks_teile.append(
+            f'<div style="position:absolute; top:{top_pct:.2f}%; left:0; right:0; transform:translateY({y_shift}); display:flex; align-items:center;">'
+            f'<div style="width:{strich_w}; height:2px; background:{farbe};"></div>'
+            f'<span style="margin-left:6px; font-size:0.74rem; font-weight:{schrift}; color:{farbe}; white-space:nowrap;">{label_txt}</span>'
+            f'</div>'
+        )
+    ticks_html = "".join(ticks_teile)
 
-    html = f"""
-    <div style="background:#eff6ff; border:1.5px solid #93c5fd; border-radius:12px; padding:14px 18px; margin:8px 0 14px 0;">
-        <div style="font-weight:700; color:#1e3a8a; font-size:0.98rem; margin-bottom:2px;">
-            💧 Zulässiger Wasserstand für „{bewirtschaftung}“: {w_min:+d} cm bis {w_max:+d} cm
-        </div>
-        <div style="font-size:0.84rem; color:#1e40af; margin-bottom:12px;">
-            Hinweis: In diesem Bereich darf der Wasserstand relativ zur Geländeoberkante (0 cm) liegen.
-        </div>
-
-        <div style="display:flex; align-items:stretch; gap:18px; max-width:520px;">
-            <!-- Linke Seite: Pfeile über / unter Flur -->
-            <div style="width:95px; height:250px; position:relative; display:flex; flex-direction:column; justify-content:space-between; align-items:center; font-size:0.78rem; font-weight:700;">
-                <div style="height:{null_linie_top:.2f}%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#111827;">
-                    <div style="font-size:1.35rem; line-height:1;">⬆</div>
-                    <div>über Flur</div>
-                </div>
-                <div style="height:{100.0 - null_linie_top:.2f}%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#dc2626;">
-                    <div style="font-size:1.35rem; line-height:1;">⬇</div>
-                    <div>unter Flur</div>
-                </div>
-            </div>
-
-            <!-- Mitte & Rechts: Pegellatte + blau hinterlegter zulässiger Bereich -->
-            <div style="flex:1; height:250px; position:relative; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden;">
-                <!-- Hellblauer Grundwasser-Hintergrund unterhalb 0 cm -->
-                <div style="position:absolute; top:{null_linie_top:.2f}%; bottom:0; left:0; right:0; background:#e0f2fe;"></div>
-
-                <!-- Blau hinterlegter zulässiger Wasserstandsbereich -->
-                <div style="position:absolute; top:{bereich_top:.2f}%; height:{bereich_height:.2f}%; left:0; right:0; background:rgba(37, 99, 235, 0.32); border-top:2px solid #1d4ed8; border-bottom:2px solid #1d4ed8; display:flex; align-items:center; justify-content:flex-end; padding-right:12px;">
-                    <span style="background:#1d4ed8; color:#ffffff; font-size:0.78rem; font-weight:700; padding:3px 9px; border-radius:999px; box-shadow:0 1px 2px rgba(0,0,0,0.15);">
-                        {w_min:+d} bis {w_max:+d} cm
-                    </span>
-                </div>
-
-                <!-- 0-cm-Geländeoberkante (Nulllinie) -->
-                <div style="position:absolute; top:{null_linie_top:.2f}%; left:0; right:0; border-top:2px dashed #dc2626; z-index:2;"></div>
-
-                <!-- Pegellatte links -->
-                <div style="position:absolute; top:0; bottom:0; left:10px; width:10px; border-left:1px solid #94a3b8; border-right:1px solid #94a3b8;
-                    background: repeating-linear-gradient(
-                        to bottom,
-                        #111827 0px, #111827 8px,
-                        #ffffff 8px, #ffffff 16px
-                    ); opacity:0.85;">
-                </div>
-                <div style="position:absolute; top:{null_linie_top:.2f}%; bottom:0; left:10px; width:10px; border-left:1px solid #94a3b8; border-right:1px solid #94a3b8;
-                    background: repeating-linear-gradient(
-                        to bottom,
-                        #dc2626 0px, #dc2626 8px,
-                        #ffffff 8px, #ffffff 16px
-                    );">
-                </div>
-
-                <!-- Skalenbeschriftung -->
-                <div style="position:absolute; top:0; bottom:0; left:20px; right:0; z-index:3;">
-                    {ticks_html}
-                </div>
-            </div>
-        </div>
-    </div>
-    """
+    html = (
+        f'<div style="background:#eff6ff; border:1.5px solid #93c5fd; border-radius:12px; padding:14px 18px; margin:8px 0 14px 0;">'
+        f'<div style="font-weight:700; color:#1e3a8a; font-size:0.98rem; margin-bottom:2px;">'
+        f'💧 Zulässiger Wasserstand für „{bewirtschaftung}“: {w_min:+d} cm bis {w_max:+d} cm'
+        f'</div>'
+        f'<div style="font-size:0.84rem; color:#1e40af; margin-bottom:12px;">'
+        f'Hinweis: In diesem Bereich darf der Wasserstand relativ zur Geländeoberkante (0 cm) liegen.'
+        f'</div>'
+        f'<div style="display:flex; align-items:stretch; gap:18px; max-width:520px;">'
+        f'<div style="width:95px; height:250px; position:relative; display:flex; flex-direction:column; justify-content:space-between; align-items:center; font-size:0.78rem; font-weight:700;">'
+        f'<div style="height:{null_linie_top:.2f}%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#111827;">'
+        f'<div style="font-size:1.35rem; line-height:1;">⬆</div>'
+        f'<div>über Flur</div>'
+        f'</div>'
+        f'<div style="height:{100.0 - null_linie_top:.2f}%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#dc2626;">'
+        f'<div style="font-size:1.35rem; line-height:1;">⬇</div>'
+        f'<div>unter Flur</div>'
+        f'</div>'
+        f'</div>'
+        f'<div style="flex:1; height:250px; position:relative; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden;">'
+        f'<div style="position:absolute; top:{null_linie_top:.2f}%; bottom:0; left:0; right:0; background:#e0f2fe;"></div>'
+        f'<div style="position:absolute; top:{bereich_top:.2f}%; height:{bereich_height:.2f}%; left:0; right:0; background:rgba(37, 99, 235, 0.32); border-top:2px solid #1d4ed8; border-bottom:2px solid #1d4ed8; display:flex; align-items:center; justify-content:flex-end; padding-right:12px;">'
+        f'<span style="background:#1d4ed8; color:#ffffff; font-size:0.78rem; font-weight:700; padding:3px 9px; border-radius:999px; box-shadow:0 1px 2px rgba(0,0,0,0.15);">'
+        f'{w_min:+d} bis {w_max:+d} cm'
+        f'</span>'
+        f'</div>'
+        f'<div style="position:absolute; top:{null_linie_top:.2f}%; left:0; right:0; border-top:2px dashed #dc2626; z-index:2;"></div>'
+        f'<div style="position:absolute; top:0; bottom:0; left:10px; width:10px; border-left:1px solid #94a3b8; border-right:1px solid #94a3b8; background:repeating-linear-gradient(to bottom, #111827 0px, #111827 8px, #ffffff 8px, #ffffff 16px); opacity:0.85;"></div>'
+        f'<div style="position:absolute; top:{null_linie_top:.2f}%; bottom:0; left:10px; width:10px; border-left:1px solid #94a3b8; border-right:1px solid #94a3b8; background:repeating-linear-gradient(to bottom, #dc2626 0px, #dc2626 8px, #ffffff 8px, #ffffff 16px);"></div>'
+        f'<div style="position:absolute; top:0; bottom:0; left:20px; right:0; z-index:3;">{ticks_html}</div>'
+        f'</div>'
+        f'</div>'
+        f'</div>'
+    )
     st.markdown(html, unsafe_allow_html=True)
 
 
