@@ -1,16 +1,27 @@
+import json
 import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
+
 st.set_page_config(page_title="Klima- & Berechnungs-Hub", layout="wide")
 st.title("🌱 Klima- & Berechnungs-Hub")
+
 if "moor_step" not in st.session_state:
     st.session_state.moor_step = 0
+
+
 def go_to_start():
     st.session_state.moor_step = 0
+
+
 def go_back():
     st.session_state.moor_step = max(0, st.session_state.moor_step - 1)
+
+
 def go_next():
     st.session_state.moor_step = min(2, st.session_state.moor_step + 1)
+
+
 def beste_option_ermitteln(optionen, bewertungs_fn):
     bester_wert = None
     beste_opt = None
@@ -20,13 +31,22 @@ def beste_option_ermitteln(optionen, bewertungs_fn):
             bester_wert = wert
             beste_opt = opt
     return beste_opt, bester_wert
+
+
 def format_radio_option(opt, beste_opt, aktiv):
     if aktiv and opt == beste_opt:
         return f":green[{opt}]"
     return opt
+
+
 def render_kleinen_gruenen_hinweis(beste_opt, aktiv):
     if aktiv and beste_opt is not None:
-        st.markdown(f"<div style='color:#15803d; font-size:0.78rem; line-height:1.1; margin-top:-0.65rem; margin-bottom:0.55rem;'>{beste_opt}</div>", unsafe_allow_html=True)
+        st.markdown(
+            f"<div style='color:#15803d; font-size:0.78rem; line-height:1.1; margin-top:-0.65rem; margin-bottom:0.55rem;'>{beste_opt}</div>",
+            unsafe_allow_html=True,
+        )
+
+
 def opt_selectbox(label, options, key, aktiv, beste_opt=None, index=None, format_func=None, beste_label=None):
     default_idx = 0
     if index is not None:
@@ -40,12 +60,27 @@ def opt_selectbox(label, options, key, aktiv, beste_opt=None, index=None, format
     anzeige = beste_label if beste_label is not None else beste_opt
     render_kleinen_gruenen_hinweis(anzeige, aktiv)
     return val
-    TIERHALTUNG_EINSTIEG_OPTIONEN = ["Wasserbüffel", "Robustrinder", "Wildgatter"]
+
+
+TIERHALTUNG_EINSTIEG_OPTIONEN = ["Wasserbüffel", "Robustrinder", "Wildgatter"]
+
+
 def tierhaltung_haltungssysteme_fuer(einstieg_art):
     if einstieg_art == "Wildgatter":
         return ["Vollweidesystem"]
     return ["Teilweidesystem", "Vollweidesystem"]
-def berechne_tierhaltung_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, tier_art, vermarktung_art, haltung_system, produktionsziel, kaufkosten_gesamt, mit_vertragsnaturschutz=True):
+
+
+def berechne_tierhaltung_kosten_und_erloes(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    tier_art,
+    vermarktung_art,
+    haltung_system,
+    produktionsziel,
+    kaufkosten_gesamt,
+    mit_vertragsnaturschutz=True,
+):
     ta = tier_art or "Wasserbüffel"
     va = vermarktung_art or ta
     hs = haltung_system or "Teilweidesystem"
@@ -76,8 +111,26 @@ def berechne_tierhaltung_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_
     kauf_annuitaet_pro_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_pro_ha = bereitstellung_ha + tier_kosten_ha + kauf_annuitaet_pro_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_pro_ha) * flaechen_groesse
-    return {"bereitstellung": bereitstellung_ha, "tier_kosten": tier_kosten_ha, "markterloes_ha": markterloes_ha, "vns_erloes_ha": vns_erloes_ha, "erloes_ha": erloes_ha, "netto_gesamt": netto_gesamt}
-def max_netto_fuer_tierhaltung_teilbaum(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, einstieg_art=None, tier_art=None, haltung_system=None, produktionsziel=None, mit_vertragsnaturschutz=None):
+    return {
+        "bereitstellung": bereitstellung_ha,
+        "tier_kosten": tier_kosten_ha,
+        "markterloes_ha": markterloes_ha,
+        "vns_erloes_ha": vns_erloes_ha,
+        "erloes_ha": erloes_ha,
+        "netto_gesamt": netto_gesamt,
+    }
+
+
+def max_netto_fuer_tierhaltung_teilbaum(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    kaufkosten_gesamt,
+    einstieg_art=None,
+    tier_art=None,
+    haltung_system=None,
+    produktionsziel=None,
+    mit_vertragsnaturschutz=None,
+):
     einstieg_liste = [einstieg_art] if einstieg_art is not None else TIERHALTUNG_EINSTIEG_OPTIONEN
     vns_liste = [mit_vertragsnaturschutz] if mit_vertragsnaturschutz is not None else [True, False]
     pz_liste = [produktionsziel] if produktionsziel is not None else ["Fleisch", "Zucht"]
@@ -90,27 +143,100 @@ def max_netto_fuer_tierhaltung_teilbaum(flaechen_groesse, bisherige_ertraege_pro
             for hs in hs_liste:
                 for pz in pz_liste:
                     for vns in vns_liste:
-                        netto = berechne_tierhaltung_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, ta, ea, hs, pz, kaufkosten_gesamt, vns)["netto_gesamt"]
+                        netto = berechne_tierhaltung_kosten_und_erloes(
+                            flaechen_groesse,
+                            bisherige_ertraege_pro_ha,
+                            ta,
+                            ea,
+                            hs,
+                            pz,
+                            kaufkosten_gesamt,
+                            vns,
+                        )["netto_gesamt"]
                         if bester_netto is None or netto > bester_netto:
                             bester_netto = netto
     return bester_netto if bester_netto is not None else 0.0
+
+
 def render_tierhaltung_auswahl(prefix, flaeche, ertrag, kaufkosten, aktiv=True):
-    beste_einstieg, _ = beste_option_ermitteln(TIERHALTUNG_EINSTIEG_OPTIONEN, lambda opt: max_netto_fuer_tierhaltung_teilbaum(flaeche, ertrag, kaufkosten, einstieg_art=opt))
-    einstieg_val = opt_selectbox("Tierart bzw. Nutzungsform wählen:", TIERHALTUNG_EINSTIEG_OPTIONEN, key=f"{prefix}_einstieg_art", aktiv=aktiv, beste_opt=beste_einstieg)
+    beste_einstieg, _ = beste_option_ermitteln(
+        TIERHALTUNG_EINSTIEG_OPTIONEN,
+        lambda opt: max_netto_fuer_tierhaltung_teilbaum(flaeche, ertrag, kaufkosten, einstieg_art=opt),
+    )
+    einstieg_val = opt_selectbox(
+        "Tierart bzw. Nutzungsform wählen:",
+        TIERHALTUNG_EINSTIEG_OPTIONEN,
+        key=f"{prefix}_einstieg_art",
+        aktiv=aktiv,
+        beste_opt=beste_einstieg,
+    )
     tier_val = einstieg_val
-    beste_vns_wahl, _ = beste_option_ermitteln(["Ja", "Nein"], lambda opt: max_netto_fuer_tierhaltung_teilbaum(flaeche, ertrag, kaufkosten, einstieg_art=einstieg_val, tier_art=tier_val, mit_vertragsnaturschutz=(opt == "Ja")))
-    vns_wahl_str = st.radio("Vertragsnaturschutz mit einbeziehen?", ["Ja", "Nein"], format_func=lambda opt: format_radio_option(opt, beste_vns_wahl, aktiv), key=f"{prefix}_mit_vns")
-    mit_vns_val = (vns_wahl_str == "Ja")
+    beste_vns_wahl, _ = beste_option_ermitteln(
+        ["Ja", "Nein"],
+        lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+            flaeche, ertrag, kaufkosten, einstieg_art=einstieg_val, tier_art=tier_val, mit_vertragsnaturschutz=(opt == "Ja")
+        ),
+    )
+    vns_wahl_str = st.radio(
+        "Vertragsnaturschutz mit einbeziehen?",
+        ["Ja", "Nein"],
+        format_func=lambda opt: format_radio_option(opt, beste_vns_wahl, aktiv),
+        key=f"{prefix}_mit_vns",
+    )
+    mit_vns_val = vns_wahl_str == "Ja"
     hs_opts = tierhaltung_haltungssysteme_fuer(einstieg_val)
-    beste_hs, _ = beste_option_ermitteln(hs_opts, lambda opt: max_netto_fuer_tierhaltung_teilbaum(flaeche, ertrag, kaufkosten, einstieg_art=einstieg_val, tier_art=tier_val, haltung_system=opt, mit_vertragsnaturschutz=mit_vns_val))
-    hs_val = opt_selectbox("Welches Weide- bzw. Haltungssystem soll eingesetzt werden?", hs_opts, key=f"{prefix}_haltung_{einstieg_val}", aktiv=aktiv, beste_opt=beste_hs)
+    beste_hs, _ = beste_option_ermitteln(
+        hs_opts,
+        lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+            flaeche,
+            ertrag,
+            kaufkosten,
+            einstieg_art=einstieg_val,
+            tier_art=tier_val,
+            haltung_system=opt,
+            mit_vertragsnaturschutz=mit_vns_val,
+        ),
+    )
+    hs_val = opt_selectbox(
+        "Welches Weide- bzw. Haltungssystem soll eingesetzt werden?",
+        hs_opts,
+        key=f"{prefix}_haltung_{einstieg_val}",
+        aktiv=aktiv,
+        beste_opt=beste_hs,
+    )
     pz_opts = ["Fleisch", "Zucht"]
-    beste_pz, _ = beste_option_ermitteln(pz_opts, lambda opt: max_netto_fuer_tierhaltung_teilbaum(flaeche, ertrag, kaufkosten, einstieg_art=einstieg_val, tier_art=tier_val, haltung_system=hs_val, produktionsziel=opt, mit_vertragsnaturschutz=mit_vns_val))
-    pz_val = st.radio("Welches Produktionsziel verfolgen Sie?", pz_opts, format_func=lambda opt: format_radio_option(opt, beste_pz, aktiv), key=f"{prefix}_produktionsziel")
+    beste_pz, _ = beste_option_ermitteln(
+        pz_opts,
+        lambda opt: max_netto_fuer_tierhaltung_teilbaum(
+            flaeche,
+            ertrag,
+            kaufkosten,
+            einstieg_art=einstieg_val,
+            tier_art=tier_val,
+            haltung_system=hs_val,
+            produktionsziel=opt,
+            mit_vertragsnaturschutz=mit_vns_val,
+        ),
+    )
+    pz_val = st.radio(
+        "Welches Produktionsziel verfolgen Sie?",
+        pz_opts,
+        format_func=lambda opt: format_radio_option(opt, beste_pz, aktiv),
+        key=f"{prefix}_produktionsziel",
+    )
     vns_label = " + Vertragsnaturschutz" if mit_vns_val else ""
     folge_label = f"{tier_val}{vns_label} – {hs_val} – {pz_val}"
-    return {"einstieg_art": einstieg_val, "tier_art": tier_val, "mit_vertragsnaturschutz": mit_vns_val, "haltung_system": hs_val, "produktionsziel": pz_val, "folge": folge_label}
-    SEGGEN_ETAB_KOSTEN = {"Natürliche Sukzession": 85.0, "Saat": 165.0, "Anpflanzung": 365.0}
+    return {
+        "einstieg_art": einstieg_val,
+        "tier_art": tier_val,
+        "mit_vertragsnaturschutz": mit_vns_val,
+        "haltung_system": hs_val,
+        "produktionsziel": pz_val,
+        "folge": folge_label,
+    }
+
+
+SEGGEN_ETAB_KOSTEN = {"Natürliche Sukzession": 85.0, "Saat": 165.0, "Anpflanzung": 365.0}
 SEGGEN_ETAB_FAKTOR = {"Anpflanzung": 1.0, "Saat": 0.92, "Natürliche Sukzession": 0.78}
 SEGGEN_VERWERTUNG_BASIS = {
     "Gepresste Ballen (Feldrand -> Verbrennung / Industrie)": (691.00, 650.25, "ballen"),
@@ -136,12 +262,16 @@ SEGGEN_TRANSPORT_MATRIZEN = {
     "pellets": {5.0: 20.66, 10.0: 26.01, 20.0: 36.72, 30.0: 46.66, 50.0: 68.09},
     "kohle": {5.0: 7.88, 10.0: 9.95, 20.0: 13.85, 30.0: 17.59, 50.0: 25.86},
 }
+
+
 def seggen_lager_optionen_fuer_gruppe(gruppe):
     if gruppe == "ballen":
         return ["In einer Halle", "In einem Altgebäude", "Auf einer freien Fläche mit Abdeckung"]
     if gruppe in ["pellets", "kohle"]:
         return ["In einer Halle"]
     return ["In einer Halle", "Auf einer freien Fläche mit Abdeckung"]
+
+
 def seggen_lager_kosten_basis(gruppe, lager_art):
     if not lager_art:
         return 0.0
@@ -152,7 +282,20 @@ def seggen_lager_kosten_basis(gruppe, lager_art):
     if gruppe == "kohle":
         return {"In einer Halle": 28.92}.get(lager_art, 0.0)
     return {"In einer Halle": 114.75, "Auf einer freien Fläche mit Abdeckung": 43.61}.get(lager_art, 0.0)
-def berechne_seggen_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, etab_art, folge, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt):
+
+
+def berechne_seggen_kosten_und_erloes(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    etab_art,
+    folge,
+    transport_gewuenscht,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lager_art,
+    kaufkosten_gesamt,
+):
     ea = etab_art if etab_art in SEGGEN_ETAB_KOSTEN else "Natürliche Sukzession"
     faktor = SEGGEN_ETAB_FAKTOR[ea]
     etab_kost = SEGGEN_ETAB_KOSTEN[ea]
@@ -160,7 +303,11 @@ def berechne_seggen_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_h
     t_basis = 0.0
     if transport_gewuenscht == "Ja":
         t_map = SEGGEN_TRANSPORT_MATRIZEN.get(grp, SEGGEN_TRANSPORT_MATRIZEN["ballen"])
-        t_basis = t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0) if transport_bekannt == "Ja" else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        t_basis = (
+            t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0)
+            if transport_bekannt == "Ja"
+            else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        )
     l_basis = seggen_lager_kosten_basis(grp, lager_art) if lagerung_geplant == "Ja" else 0.0
     t_kost = t_basis * faktor
     l_kost = l_basis * faktor
@@ -169,18 +316,96 @@ def berechne_seggen_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_h
     kosten_bauer_ha = etab_kost + k_prod + t_kost + l_kost + kauf_ann_ha
     kosten_volk_ha = 850.0 + etab_kost + k_prod + l_kost + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_bauer_ha) * flaechen_groesse
-    return {"kosten_bauer_ha": kosten_bauer_ha, "kosten_volk_ha": kosten_volk_ha, "erloes_ha": erloes_ha, "netto_gesamt": netto_gesamt, "gruppe": grp}
+    return {
+        "kosten_bauer_ha": kosten_bauer_ha,
+        "kosten_volk_ha": kosten_volk_ha,
+        "erloes_ha": erloes_ha,
+        "netto_gesamt": netto_gesamt,
+        "gruppe": grp,
+    }
+
+
 TORFMOOS_STANDORTE = {
-    "Abgetrocknetes Moor": {"etab_ha": 9000.0, "weisstorf_erloes": 925.00, "orchidee_erloes": 4125.00, "saatgut_erloes": 30000.0, "verband_kosten_20j": 3482.75, "verband_kosten_dir": 12032.75, "verband_erloes": 9000.00, "absorp_kosten_20j": 2282.75, "absorp_kosten_dir": 10832.75, "absorp_erloes": 4500.00, "substrat_kosten_20j": 1702.00, "substrat_kosten_dir": 10252.00, "substrat_erloes": 4050.00},
-    "Ehemaliges Moorgrasland": {"etab_ha": 5000.0, "weisstorf_erloes": 809.38, "orchidee_erloes": 3300.00, "saatgut_erloes": 26250.00, "verband_kosten_20j": 3282.75, "verband_kosten_dir": 8032.75, "verband_erloes": 9500.00, "absorp_kosten_20j": 2082.75, "absorp_kosten_dir": 6832.75, "absorp_erloes": 4750.00, "substrat_kosten_20j": 1502.00, "substrat_kosten_dir": 6252.00, "substrat_erloes": 4275.00},
-    "Schwimmende Matten ohne Vorbehandlung": {"etab_ha": 12000.0, "weisstorf_erloes": 1156.25, "orchidee_erloes": 5775.00, "saatgut_erloes": 37500.00, "verband_kosten_20j": 3632.75, "verband_kosten_dir": 15032.75, "verband_erloes": 10000.00, "absorp_kosten_20j": 2432.75, "absorp_kosten_dir": 13832.75, "absorp_erloes": 5000.00, "substrat_kosten_20j": 1852.00, "substrat_kosten_dir": 13252.00, "substrat_erloes": 4500.00},
-    "Vorbehandelte Sphagnum-Matten": {"etab_ha": 15000.0, "weisstorf_erloes": 925.00, "orchidee_erloes": 4455.00, "saatgut_erloes": 30000.00, "verband_kosten_20j": 3782.75, "verband_kosten_dir": 18032.75, "verband_erloes": 10800.00, "absorp_kosten_20j": 2582.75, "absorp_kosten_dir": 16832.75, "absorp_erloes": 5400.00, "substrat_kosten_20j": 2002.00, "substrat_kosten_dir": 16252.00, "substrat_erloes": 4860.00},
+    "Abgetrocknetes Moor": {
+        "etab_ha": 9000.0,
+        "weisstorf_erloes": 925.00,
+        "orchidee_erloes": 4125.00,
+        "saatgut_erloes": 30000.0,
+        "verband_kosten_20j": 3482.75,
+        "verband_kosten_dir": 12032.75,
+        "verband_erloes": 9000.00,
+        "absorp_kosten_20j": 2282.75,
+        "absorp_kosten_dir": 10832.75,
+        "absorp_erloes": 4500.00,
+        "substrat_kosten_20j": 1702.00,
+        "substrat_kosten_dir": 10252.00,
+        "substrat_erloes": 4050.00,
+    },
+    "Ehemaliges Moorgrasland": {
+        "etab_ha": 5000.0,
+        "weisstorf_erloes": 809.38,
+        "orchidee_erloes": 3300.00,
+        "saatgut_erloes": 26250.00,
+        "verband_kosten_20j": 3282.75,
+        "verband_kosten_dir": 8032.75,
+        "verband_erloes": 9500.00,
+        "absorp_kosten_20j": 2082.75,
+        "absorp_kosten_dir": 6832.75,
+        "absorp_erloes": 4750.00,
+        "substrat_kosten_20j": 1502.00,
+        "substrat_kosten_dir": 6252.00,
+        "substrat_erloes": 4275.00,
+    },
+    "Schwimmende Matten ohne Vorbehandlung": {
+        "etab_ha": 12000.0,
+        "weisstorf_erloes": 1156.25,
+        "orchidee_erloes": 5775.00,
+        "saatgut_erloes": 37500.00,
+        "verband_kosten_20j": 3632.75,
+        "verband_kosten_dir": 15032.75,
+        "verband_erloes": 10000.00,
+        "absorp_kosten_20j": 2432.75,
+        "absorp_kosten_dir": 13832.75,
+        "absorp_erloes": 5000.00,
+        "substrat_kosten_20j": 1852.00,
+        "substrat_kosten_dir": 13252.00,
+        "substrat_erloes": 4500.00,
+    },
+    "Vorbehandelte Sphagnum-Matten": {
+        "etab_ha": 15000.0,
+        "weisstorf_erloes": 925.00,
+        "orchidee_erloes": 4455.00,
+        "saatgut_erloes": 30000.00,
+        "verband_kosten_20j": 3782.75,
+        "verband_kosten_dir": 18032.75,
+        "verband_erloes": 10800.00,
+        "absorp_kosten_20j": 2582.75,
+        "absorp_kosten_dir": 16832.75,
+        "absorp_erloes": 5400.00,
+        "substrat_kosten_20j": 2002.00,
+        "substrat_kosten_dir": 16252.00,
+        "substrat_erloes": 4860.00,
+    },
 }
 TORFMOOS_TRANSPORT_MATRIZEN = {
     "gross": {5.0: 54.50, 10.0: 73.00, 20.0: 109.50, 30.0: 146.50, 50.0: 220.00},
     "klein": {5.0: 123.50, 10.0: 163.50, 20.0: 244.50, 30.0: 325.50, 50.0: 487.00},
 }
-def berechne_torfmoos_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, standort, verwertung, mit_sonnentau, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt):
+
+
+def berechne_torfmoos_kosten_und_erloes(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    standort,
+    verwertung,
+    mit_sonnentau,
+    transport_gewuenscht,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lager_art,
+    kaufkosten_gesamt,
+):
     st_info = TORFMOOS_STANDORTE.get(standort, TORFMOOS_STANDORTE["Abgetrocknetes Moor"])
     ernte_transport_basis = 2775.0
     if verwertung == "Kultursubstrate herstellen (Weißtorf)":
@@ -207,7 +432,11 @@ def berechne_torfmoos_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro
     t_zusatz = 0.0
     if transport_gewuenscht == "Ja":
         t_map = TORFMOOS_TRANSPORT_MATRIZEN["gross"] if flaechen_groesse >= 5.0 else TORFMOOS_TRANSPORT_MATRIZEN["klein"]
-        t_zusatz = t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0) if transport_bekannt == "Ja" else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        t_zusatz = (
+            t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0)
+            if transport_bekannt == "Ja"
+            else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        )
         if mit_sonnentau == "Ja":
             t_zusatz += 175.0
     l_zusatz = 0.0
@@ -219,13 +448,59 @@ def berechne_torfmoos_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro
     kosten_bauer_ha = kosten_basis + t_zusatz + l_zusatz + kauf_ann_ha
     kosten_volk_ha = 850.0 + kosten_basis + l_zusatz + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_basis) - kosten_bauer_ha) * flaechen_groesse
-    return {"kosten_bauer_ha": kosten_bauer_ha, "kosten_volk_ha": kosten_volk_ha, "erloes_ha": erloes_basis, "netto_gesamt": netto_gesamt}
-PV_STROM_MWH_HA = {"Bayern": 504.0, "Mecklenburg-Vorpommern": 450.0, "Niedersachsen": 436.5, "Schleswig-Holstein": 432.0}
+    return {
+        "kosten_bauer_ha": kosten_bauer_ha,
+        "kosten_volk_ha": kosten_volk_ha,
+        "erloes_ha": erloes_basis,
+        "netto_gesamt": netto_gesamt,
+    }
+
+
+PV_STROM_MWH_HA = {
+    "Bayern": 504.0,
+    "Mecklenburg-Vorpommern": 450.0,
+    "Niedersachsen": 436.5,
+    "Schleswig-Holstein": 432.0,
+}
 NASSWIESE_PFADE = {
-    "Tierhaltung": [("Wasserbüffel", "Teilweidesystem", "Fleisch"), ("Wasserbüffel", "Teilweidesystem", "Zucht"), ("Wasserbüffel", "Vollweidesystem", "Fleisch"), ("Wasserbüffel", "Vollweidesystem", "Zucht"), ("Robustrinder", "Teilweidesystem", "Fleisch"), ("Robustrinder", "Teilweidesystem", "Zucht"), ("Robustrinder", "Vollweidesystem", "Fleisch"), ("Robustrinder", "Vollweidesystem", "Zucht"), ("Wildgatter", "Vollweidesystem", "Fleisch"), ("Wildgatter", "Vollweidesystem", "Zucht")],
-    "Landwirtschaftliche Nutzung": [("Raufutter", None, 470.00, 670.00, "ballen_heu"), ("Heu", None, 475.00, 575.00, "ballen_heu"), ("Silage", None, 560.00, 425.00, "haeck_gross"), ("Einstreu", None, 535.00, 450.00, "ballen_heu"), ("Dünger", None, 610.00, 375.00, "haeck_gross"), ("Proteinkonzentrat als Futter", None, 1460.00, 0.0, "haeck_gross"), ("Pressen am Feldrand", None, 675.00, 425.00, "ballen_heu"), ("Pelletierung mobil (Nasswiesenheu)", None, 1372.50, 725.00, "pellets_briketts"), ("Brikettierung (Nasswiesenheu)", None, 775.00, 650.00, "pellets_briketts")],
-    "Stoffliche und industrielle Verwertung": [("Papier- und Kartonherstellung", None, 450.00, 1245.00, "ballen_heu"), ("Faserguss-Produkte", None, 1030.00, 1065.00, "ballen_heu"), ("Dämm- und Baustoffe", None, 945.00, 1100.00, "ballen_heu"), ("Biokunststoffe", None, 1630.00, 720.00, "pellets_briketts"), ("Torfersatz", None, 795.00, 775.00, "haeck_gross"), ("Einweggeschirr", None, 570.00, 500.00, "ballen_heu")],
-    "Energetische Verwertung": [("Biogasproduktion", None, 590.00, 400.00, "haeck_gross"), ("Brennstoff-Pellets / Briketts", None, 765.80, 725.00, "pellets_briketts"), ("Direkte Verbrennung", "Häckselgut", 660.00, 280.00, "haeck_gross"), ("Direkte Verbrennung", "Ballen", 660.00, 280.00, "ballen_heu"), ("Pflanzenkohle", None, 1300.00, 1215.00, "kohle")],
+    "Tierhaltung": [
+        ("Wasserbüffel", "Teilweidesystem", "Fleisch"),
+        ("Wasserbüffel", "Teilweidesystem", "Zucht"),
+        ("Wasserbüffel", "Vollweidesystem", "Fleisch"),
+        ("Wasserbüffel", "Vollweidesystem", "Zucht"),
+        ("Robustrinder", "Teilweidesystem", "Fleisch"),
+        ("Robustrinder", "Teilweidesystem", "Zucht"),
+        ("Robustrinder", "Vollweidesystem", "Fleisch"),
+        ("Robustrinder", "Vollweidesystem", "Zucht"),
+        ("Wildgatter", "Vollweidesystem", "Fleisch"),
+        ("Wildgatter", "Vollweidesystem", "Zucht"),
+    ],
+    "Landwirtschaftliche Nutzung": [
+        ("Raufutter", None, 470.00, 670.00, "ballen_heu"),
+        ("Heu", None, 475.00, 575.00, "ballen_heu"),
+        ("Silage", None, 560.00, 425.00, "haeck_gross"),
+        ("Einstreu", None, 535.00, 450.00, "ballen_heu"),
+        ("Dünger", None, 610.00, 375.00, "haeck_gross"),
+        ("Proteinkonzentrat als Futter", None, 1460.00, 0.0, "haeck_gross"),
+        ("Pressen am Feldrand", None, 675.00, 425.00, "ballen_heu"),
+        ("Pelletierung mobil (Nasswiesenheu)", None, 1372.50, 725.00, "pellets_briketts"),
+        ("Brikettierung (Nasswiesenheu)", None, 775.00, 650.00, "pellets_briketts"),
+    ],
+    "Stoffliche und industrielle Verwertung": [
+        ("Papier- und Kartonherstellung", None, 450.00, 1245.00, "ballen_heu"),
+        ("Faserguss-Produkte", None, 1030.00, 1065.00, "ballen_heu"),
+        ("Dämm- und Baustoffe", None, 945.00, 1100.00, "ballen_heu"),
+        ("Biokunststoffe", None, 1630.00, 720.00, "pellets_briketts"),
+        ("Torfersatz", None, 795.00, 775.00, "haeck_gross"),
+        ("Einweggeschirr", None, 570.00, 500.00, "ballen_heu"),
+    ],
+    "Energetische Verwertung": [
+        ("Biogasproduktion", None, 590.00, 400.00, "haeck_gross"),
+        ("Brennstoff-Pellets / Briketts", None, 765.80, 725.00, "pellets_briketts"),
+        ("Direkte Verbrennung", "Häckselgut", 660.00, 280.00, "haeck_gross"),
+        ("Direkte Verbrennung", "Ballen", 660.00, 280.00, "ballen_heu"),
+        ("Pflanzenkohle", None, 1300.00, 1215.00, "kohle"),
+    ],
 }
 NASSWIESE_TRANSPORT_MATRIZEN = {
     "haeck_gross": {5.0: 54.50, 10.0: 73.00, 20.0: 109.50, 30.0: 146.50, 50.0: 220.00},
@@ -234,6 +509,8 @@ NASSWIESE_TRANSPORT_MATRIZEN = {
     "pellets_briketts": {5.0: 13.50, 10.0: 17.00, 20.0: 24.00, 30.0: 30.50, 50.0: 44.50},
     "kohle": {5.0: 5.13, 10.0: 6.48, 20.0: 9.05, 30.0: 11.48, 50.0: 16.88},
 }
+
+
 def nasswiese_transport_gruppe(verwertung, folge, unter_folge):
     for v_key, eintraege in NASSWIESE_PFADE.items():
         if v_key == verwertung:
@@ -243,6 +520,8 @@ def nasswiese_transport_gruppe(verwertung, folge, unter_folge):
                 if len(e) == 5 and e[0] == folge and e[1] is None:
                     return e[4]
     return "haeck_gross"
+
+
 def nasswiese_transport_kosten_ha(verwertung, folge, unter_folge, transport_gewuenscht, transport_bekannt, transport_km):
     if transport_gewuenscht != "Ja":
         return 0.0
@@ -251,6 +530,8 @@ def nasswiese_transport_kosten_ha(verwertung, folge, unter_folge, transport_gewu
     if transport_bekannt == "Ja":
         return t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0)
     return (t_map[20.0] + t_map[30.0]) / 2.0
+
+
 def nasswiese_lager_optionen(verwertung, folge, unter_folge):
     gruppe = nasswiese_transport_gruppe(verwertung, folge, unter_folge)
     if gruppe in ["kohle", "pellets_briketts"]:
@@ -258,6 +539,8 @@ def nasswiese_lager_optionen(verwertung, folge, unter_folge):
     if gruppe == "ballen_heu":
         return ["In einer Halle", "In einem Altgebäude", "Auf einer freien Fläche mit Abdeckung"]
     return ["In einer Halle", "Auf einer freien Fläche mit Abdeckung"]
+
+
 def nasswiese_lager_kosten_ha(verwertung, folge, unter_folge, lagerung_geplant, lagerung_art):
     if lagerung_geplant != "Ja" or not lagerung_art:
         return 0.0
@@ -269,7 +552,21 @@ def nasswiese_lager_kosten_ha(verwertung, folge, unter_folge, lagerung_geplant, 
     if gruppe == "ballen_heu":
         return {"In einer Halle": 127.50, "In einem Altgebäude": 55.00, "Auf einer freien Fläche mit Abdeckung": 26.50}.get(lagerung_art, 0.0)
     return {"In einer Halle": 75.00, "Auf einer freien Fläche mit Abdeckung": 28.50}.get(lagerung_art, 0.0)
-def berechne_nasswiese_biomasse_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, verwertung, folge, unter_folge, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt):
+
+
+def berechne_nasswiese_biomasse_kosten_und_erloes(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    verwertung,
+    folge,
+    unter_folge,
+    transport_gewuenscht,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lagerung_art,
+    kaufkosten_gesamt,
+):
     k_basis, e_basis = 550.0, 750.0
     for e in NASSWIESE_PFADE.get(verwertung, []):
         if len(e) == 5 and e[0] == folge and e[1] == unter_folge:
@@ -284,8 +581,16 @@ def berechne_nasswiese_biomasse_kosten_und_erloes(flaechen_groesse, bisherige_er
     kosten_bauer_ha = k_basis + t_kost + l_kost + kauf_ann_ha
     kosten_volk_ha = 850.0 + k_basis + l_kost + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + e_basis) - kosten_bauer_ha) * flaechen_groesse
-    return {"kosten_bauer_ha": kosten_bauer_ha, "kosten_volk_ha": kosten_volk_ha, "erloes_ha": e_basis, "netto_gesamt": netto_gesamt}
-    tab1, tab2, tab3 = st.tabs(["🌱 Moor-Berechnung", "⚡ BECCS-Berechnung", "📊 Vergleich & Volkswirtschaft"])
+    return {
+        "kosten_bauer_ha": kosten_bauer_ha,
+        "kosten_volk_ha": kosten_volk_ha,
+        "erloes_ha": e_basis,
+        "netto_gesamt": netto_gesamt,
+    }
+
+
+tab1, tab2, tab3 = st.tabs(["🌱 Moor-Berechnung", "⚡ BECCS-Berechnung", "📊 Vergleich & Volkswirtschaft"])
+
 with tab1:
     st.header("Moor-Wiedervernässung & Paludikultur")
     flaechen_groesse = st.session_state.get("moor_flaeche_val", 10.0)
@@ -313,33 +618,94 @@ with tab1:
     transport_km = st.session_state.get("moor_transport_km_val", 20.0)
     lagerung_geplant = st.session_state.get("moor_lagerung_geplant_val", "Nein")
     lagerung_art = st.session_state.get("moor_lagerung_art_val", None)
+
     if st.session_state.moor_step >= 1:
-        st.info("📌 **Aktuelle Auswahl:** " + "  |  ".join([f"**Bundesland:** {bundesland}", f"**Fläche:** {flaechen_groesse:.1f} ha", f"**Moortyp:** {moor_typ}", f"**Status:** {besitz_status}", f"**Vorher:** {vorher_nutzung}"] + ([f"**Bewirtschaftung:** {bewirtschaftung}"] if st.session_state.moor_step == 2 else [])))
+        st.info(
+            "📌 **Aktuelle Auswahl:** "
+            + "  |  ".join(
+                [
+                    f"**Bundesland:** {bundesland}",
+                    f"**Fläche:** {flaechen_groesse:.1f} ha",
+                    f"**Moortyp:** {moor_typ}",
+                    f"**Status:** {besitz_status}",
+                    f"**Vorher:** {vorher_nutzung}",
+                ]
+                + ([f"**Bewirtschaftung:** {bewirtschaftung}"] if st.session_state.moor_step == 2 else [])
+            )
+        )
+
     if st.session_state.moor_step == 0:
         st.success("💡 **Hinweis:** Optionen in :green[**grüner Schrift**] kennzeichnen jeweils die Option mit dem höchsten wirtschaftlichen Erlös.")
         st.subheader("Schritt 1 von 3: Startmaske – Fläche & Ausgangslage")
         bundesland_optionen = ["Schleswig-Holstein", "Bayern", "Niedersachsen", "Mecklenburg-Vorpommern"]
-        bundesland_input = st.selectbox("In welchem Bundesland liegt das Moor?", bundesland_optionen, index=bundesland_optionen.index(bundesland) if bundesland in bundesland_optionen else 0, key="input_bundesland")
-        flaeche_input = st.number_input("Wie viel Hektar (ha) möchten Sie wiedervernässen?", min_value=0.1, value=float(flaechen_groesse), step=0.1, key="input_flaeche")
-        moor_typ_input = st.selectbox("Um welchen Moortyp handelt es sich?", ["Hochmoor", "Niedermoor", "Weiß ich nicht"], index=["Hochmoor", "Niedermoor", "Weiß ich nicht"].index(moor_typ), key="input_moortyp")
-        besitz_input = st.radio("Besitzen Sie die Fläche bereits oder müssen Sie sie kaufen?", ["Bereits im Besitz", "Muss gekauft werden"], index=["Bereits im Besitz", "Muss gekauft werden"].index(besitz_status), key="input_besitz")
+        bundesland_input = st.selectbox(
+            "In welchem Bundesland liegt das Moor?",
+            bundesland_optionen,
+            index=bundesland_optionen.index(bundesland) if bundesland in bundesland_optionen else 0,
+            key="input_bundesland",
+        )
+        flaeche_input = st.number_input(
+            "Wie viel Hektar (ha) möchten Sie wiedervernässen?",
+            min_value=0.1,
+            value=float(flaechen_groesse),
+            step=0.1,
+            key="input_flaeche",
+        )
+        moor_typ_input = st.selectbox(
+            "Um welchen Moortyp handelt es sich?",
+            ["Hochmoor", "Niedermoor", "Weiß ich nicht"],
+            index=["Hochmoor", "Niedermoor", "Weiß ich nicht"].index(moor_typ),
+            key="input_moortyp",
+        )
+        besitz_input = st.radio(
+            "Besitzen Sie die Fläche bereits oder müssen Sie sie kaufen?",
+            ["Bereits im Besitz", "Muss gekauft werden"],
+            index=["Bereits im Besitz", "Muss gekauft werden"].index(besitz_status),
+            key="input_besitz",
+        )
         kaufkosten_tmp = 0.0
         vorbesitzer_ertrag_bekannt = False
         ertrag_step1_tmp = float(bisherige_ertraege_pro_ha)
-        kaufpreis_bundesland_map = {"Schleswig-Holstein": 26875.0, "Bayern": 60864.0, "Niedersachsen": 33497.0, "Mecklenburg-Vorpommern": 21822.0}
+        kaufpreis_bundesland_map = {
+            "Schleswig-Holstein": 26875.0,
+            "Bayern": 60864.0,
+            "Niedersachsen": 33497.0,
+            "Mecklenburg-Vorpommern": 21822.0,
+        }
         if besitz_input == "Muss gekauft werden":
             preis_bekannt = st.radio("Kennen Sie den Kaufpreis für das Grundstück?", ["Ja", "Nein"], key="input_preis_bekannt")
             if preis_bekannt == "Ja":
-                kaufpreis_pro_ha = st.number_input("Kaufpreis (€/ha):", min_value=0.0, value=float(kaufpreis_bundesland_map[bundesland_input]), step=500.0, key="input_kaufpreis_ha")
+                kaufpreis_pro_ha = st.number_input(
+                    "Kaufpreis (€/ha):",
+                    min_value=0.0,
+                    value=float(kaufpreis_bundesland_map[bundesland_input]),
+                    step=500.0,
+                    key="input_kaufpreis_ha",
+                )
                 kaufkosten_tmp = kaufpreis_pro_ha * flaeche_input
             else:
                 richtwert_ha = kaufpreis_bundesland_map[bundesland_input]
                 kaufkosten_tmp = richtwert_ha * flaeche_input
                 st.info(f"Kein Kaufpreis bekannt – für **{bundesland_input}** wird mit **{richtwert_ha:,.0f} €/ha** gerechnet.")
-            vorbesitzer_ertrag_bekannt = st.checkbox("Kennen Sie die bisherigen Erträge pro ha und Jahr vom Vorbesitzer?", value=st.session_state.get("moor_vorbesitzer_bekannt_val", False), key="input_vorbesitzer_bekannt")
+            vorbesitzer_ertrag_bekannt = st.checkbox(
+                "Kennen Sie die bisherigen Erträge pro ha und Jahr vom Vorbesitzer?",
+                value=st.session_state.get("moor_vorbesitzer_bekannt_val", False),
+                key="input_vorbesitzer_bekannt",
+            )
             if vorbesitzer_ertrag_bekannt:
-                ertrag_step1_tmp = st.number_input("Bisherige Erträge vom Vorbesitzer (€/ha):", min_value=0.0, value=float(bisherige_ertraege_pro_ha), step=50.0, key="input_vorbesitzer_ertrag_ha")
-        vorher_input = st.selectbox("Was war die Fläche vorher?", ["Ackerland", "Grünland"], index=["Ackerland", "Grünland"].index(vorher_nutzung), key="input_vorher")
+                ertrag_step1_tmp = st.number_input(
+                    "Bisherige Erträge vom Vorbesitzer (€/ha):",
+                    min_value=0.0,
+                    value=float(bisherige_ertraege_pro_ha),
+                    step=50.0,
+                    key="input_vorbesitzer_ertrag_ha",
+                )
+        vorher_input = st.selectbox(
+            "Was war die Fläche vorher?",
+            ["Ackerland", "Grünland"],
+            index=["Ackerland", "Grünland"].index(vorher_nutzung),
+            key="input_vorher",
+        )
         st.markdown("---")
         if st.button("Weiter →", type="primary", key="btn_weiter_0"):
             st.session_state.moor_bundesland_val = bundesland_input
@@ -353,6 +719,7 @@ with tab1:
             st.session_state.moor_vorher_val = vorher_input
             go_next()
             st.rerun()
+
     elif st.session_state.moor_step == 1:
         nav_col1, nav_col2, _ = st.columns([1, 1, 4])
         with nav_col1:
@@ -362,7 +729,13 @@ with tab1:
         st.subheader("Schritt 2 von 3: Bisherige Erträge & Bewirtschaftung")
         ertrag_tmp = bisherige_ertraege_pro_ha
         if besitz_status == "Bereits im Besitz":
-            ertrag_tmp = st.number_input("Wie hoch waren die bisherigen Erträge auf der Fläche (€/ha und Jahr)?", min_value=0.0, value=float(bisherige_ertraege_pro_ha), step=50.0, key="input_bisher_ertrag")
+            ertrag_tmp = st.number_input(
+                "Wie hoch waren die bisherigen Erträge auf der Fläche (€/ha und Jahr)?",
+                min_value=0.0,
+                value=float(bisherige_ertraege_pro_ha),
+                step=50.0,
+                key="input_bisher_ertrag",
+            )
         bew_optionen = ["Nasswiese", "Tierhaltung", "Seggen", "Torfmoos", "Paludi-PV", "Rohrglanzgras", "Schwarzerle", "Schilf", "Rohrkolben"]
         aktuelle_bew = bewirtschaftung if bewirtschaftung in bew_optionen else "Nasswiese"
         bew_tmp = st.selectbox("Wie möchten Sie wirtschaften?", bew_optionen, index=bew_optionen.index(aktuelle_bew), key="input_bewirtschaftung")
@@ -372,12 +745,21 @@ with tab1:
         torfmoos_sonnentau_tmp = torfmoos_sonnentau
         if bew_tmp == "Seggen":
             seggen_etab_opts = ["Natürliche Sukzession", "Saat", "Anpflanzung"]
-            etab_tmp = st.radio("Wie entsteht / erfolgt die Etablierung der Seggen?", seggen_etab_opts, index=seggen_etab_opts.index(etablierungs_art) if etablierungs_art in seggen_etab_opts else 0, key="input_seggen_etab")
+            etab_tmp = st.radio(
+                "Wie entsteht / erfolgt die Etablierung der Seggen?",
+                seggen_etab_opts,
+                index=seggen_etab_opts.index(etablierungs_art) if etablierungs_art in seggen_etab_opts else 0,
+                key="input_seggen_etab",
+            )
         elif bew_tmp == "Torfmoos":
             torfmoos_etab_opts = ["Ansaat", "Anpflanzung"]
-            etab_tmp = st.radio("Wie erfolgt die Etablierung bei Torfmoos? (Spontane Sukzession entfällt)", torfmoos_etab_opts, index=torfmoos_etab_opts.index(etablierungs_art) if etablierungs_art in torfmoos_etab_opts else 0, key="input_torfmoos_etab")
-            standort_opts = list(TORFMOOS_STANDORTE.keys())
-            st.markdown("---")
+            etab_tmp = st.radio(
+                "Wie erfolgt die Etablierung bei Torfmoos? (Spontane Sukzession entfällt)",
+                torfmoos_etab_opts,
+                index=torfmoos_etab_opts.index(etablierungs_art) if etablierungs_art in torfmoos_etab_opts else 0,
+                key="input_torfmoos_etab",
+            )
+        st.markdown("---")
         if st.button("Weiter →", type="primary", key="btn_weiter_1"):
             st.session_state.moor_ertrag_val = ertrag_tmp
             st.session_state.moor_bewirtschaftung_val = bew_tmp
@@ -387,20 +769,21 @@ with tab1:
             st.session_state.moor_torfmoos_sonnentau_val = torfmoos_sonnentau_tmp
             go_next()
             st.rerun()
-        elif st.session_state.moor_step == 2:
-            nav_col1, nav_col2, _ = st.columns([1, 1, 4])
-            with nav_col1:
-                st.button("← Schritt zurück", on_click=go_back, key="btn_zurueck_2")
-            with nav_col2:
-                st.button("🏠 Zur Startseite", on_click=go_to_start, key="btn_start_2")
-            st.subheader("Schritt 3 von 3: Nutzung, Transport, Lagerung & Auswertung")
-            verwertung_tmp = None
-            folge_tmp = None
-            unter_folge_tmp = None
-            tier_art_tmp = tier_art
-            tier_vermarktung_art_tmp = tier_vermarktung_art
-            tier_haltung_tmp = tier_haltungssystem
-            tier_produktionsziel_tmp = tier_produktionsziel
+
+    elif st.session_state.moor_step == 2:
+        nav_col1, nav_col2, _ = st.columns([1, 1, 4])
+        with nav_col1:
+            st.button("← Schritt zurück", on_click=go_back, key="btn_zurueck_2")
+        with nav_col2:
+            st.button("🏠 Zur Startseite", on_click=go_to_start, key="btn_start_2")
+        st.subheader("Schritt 3 von 3: Nutzung, Transport, Lagerung & Auswertung")
+        verwertung_tmp = None
+        folge_tmp = None
+        unter_folge_tmp = None
+        tier_art_tmp = tier_art
+        tier_vermarktung_art_tmp = tier_vermarktung_art
+        tier_haltung_tmp = tier_haltungssystem
+        tier_produktionsziel_tmp = tier_produktionsziel
         tier_mit_vns_tmp = tier_mit_vns
         transport_gewuenscht_tmp = "Nein"
         transport_bekannt_tmp = "Nein"
@@ -426,14 +809,27 @@ with tab1:
             if transport_gewuenscht_tmp == "Ja":
                 transport_bekannt_tmp = st.radio("Wissen Sie, wie weit transportiert werden soll?", ["Ja", "Nein"], key="seggen_transport_bekannt")
                 if transport_bekannt_tmp == "Ja":
-                    transport_km_tmp = st.selectbox("Transportentfernung (km):", [5.0, 10.0, 20.0, 30.0, 50.0], index=2, format_func=lambda x: f"{x:g} km", key="seggen_transport_km")
+                    transport_km_tmp = st.selectbox(
+                        "Transportentfernung (km):",
+                        [5.0, 10.0, 20.0, 30.0, 50.0],
+                        index=2,
+                        format_func=lambda x: f"{x:g} km",
+                        key="seggen_transport_km",
+                    )
                 else:
                     st.info("Entfernung unbekannt – es wird mit dem Mittelwert aus **20 km** und **30 km** gerechnet.")
             lagerung_geplant_tmp = st.radio("Möchten Sie lagern?", ["Nein", "Ja"], key="seggen_lagerung_geplant")
             if lagerung_geplant_tmp == "Ja":
                 lagerung_art_tmp = st.selectbox("Wo möchten Sie lagern?", seggen_lager_optionen_fuer_gruppe(grp_s), key="seggen_lagerung_art")
         elif bewirtschaftung == "Torfmoos":
-            torf_opts = ["Kultursubstrate herstellen (Weißtorf)", "Kultursubstrate herstellen (Orchideenzucht)", "Saatgut ernten", "Verbands- & Hygieneartikel", "Absorptionsmittel & Wasserfilter", "Gartenbau-Substrat"]
+            torf_opts = [
+                "Kultursubstrate herstellen (Weißtorf)",
+                "Kultursubstrate herstellen (Orchideenzucht)",
+                "Saatgut ernten",
+                "Verbands- & Hygieneartikel",
+                "Absorptionsmittel & Wasserfilter",
+                "Gartenbau-Substrat",
+            ]
             verwertung_tmp = st.selectbox("Was möchten Sie mit Torfmoos tun?", torf_opts, key="sel_verwertung_torfmoos")
             folge_tmp = verwertung_tmp
             st.markdown("---")
@@ -442,7 +838,13 @@ with tab1:
             if transport_gewuenscht_tmp == "Ja":
                 transport_bekannt_tmp = st.radio("Wissen Sie, wie weit geliefert / transportiert werden soll?", ["Ja", "Nein"], key="torf_transport_bekannt")
                 if transport_bekannt_tmp == "Ja":
-                    transport_km_tmp = st.selectbox("Liefer- / Transportentfernung (km):", [5.0, 10.0, 20.0, 30.0, 50.0], index=2, format_func=lambda x: f"{x:g} km", key="torf_transport_km")
+                    transport_km_tmp = st.selectbox(
+                        "Liefer- / Transportentfernung (km):",
+                        [5.0, 10.0, 20.0, 30.0, 50.0],
+                        index=2,
+                        format_func=lambda x: f"{x:g} km",
+                        key="torf_transport_km",
+                    )
                 else:
                     st.info("Entfernung unbekannt – es wird mit dem Mittelwert aus **20 km** und **30 km** gerechnet.")
             lagerung_geplant_tmp = st.radio("Möchten Sie lagern?", ["Nein", "Ja"], key="torf_lagerung_geplant")
@@ -450,7 +852,11 @@ with tab1:
                 torf_lager_opts = ["Miete / BigBag auf befestigtem Platz (8,50 €/t TM)", "Keine zusätzliche Flächenlagerung"]
                 lagerung_art_tmp = st.selectbox("Welche Lagerungsart möchten Sie wählen?", torf_lager_opts, key="torf_lagerung_art")
         elif bewirtschaftung == "Paludi-PV":
-            verwertung_tmp = st.selectbox("Welche landwirtschaftliche Nutzung unter den PV-Anlagen soll erfolgen?", ["Torfmoos", "Nasswiese", "Tierhaltung", "Ohne Zusatzkultur"], key="sel_pv_unternutzung")
+            verwertung_tmp = st.selectbox(
+                "Welche landwirtschaftliche Nutzung unter den PV-Anlagen soll erfolgen?",
+                ["Torfmoos", "Nasswiese", "Tierhaltung", "Ohne Zusatzkultur"],
+                key="sel_pv_unternutzung",
+            )
             folge_tmp = verwertung_tmp
             if verwertung_tmp == "Torfmoos":
                 st.markdown("---")
@@ -459,12 +865,22 @@ with tab1:
                 if transport_gewuenscht_tmp == "Ja":
                     transport_bekannt_tmp = st.radio("Wissen Sie, wie weit geliefert / transportiert werden soll?", ["Ja", "Nein"], key="pv_torf_transport_bekannt")
                     if transport_bekannt_tmp == "Ja":
-                        transport_km_tmp = st.selectbox("Liefer- / Transportentfernung (km):", [5.0, 10.0, 20.0, 30.0, 50.0], index=2, format_func=lambda x: f"{x:g} km", key="pv_torf_transport_km")
+                        transport_km_tmp = st.selectbox(
+                            "Liefer- / Transportentfernung (km):",
+                            [5.0, 10.0, 20.0, 30.0, 50.0],
+                            index=2,
+                            format_func=lambda x: f"{x:g} km",
+                            key="pv_torf_transport_km",
+                        )
                     else:
                         st.info("Entfernung unbekannt – es wird mit dem Mittelwert aus **20 km** und **30 km** gerechnet.")
                 lagerung_geplant_tmp = st.radio("Möchten Sie lagern?", ["Nein", "Ja"], key="pv_torf_lagerung_geplant")
                 if lagerung_geplant_tmp == "Ja":
-                    lagerung_art_tmp = st.selectbox("Welche Lagerungsart möchten Sie wählen?", ["Miete / BigBag auf befestigtem Platz (8,50 €/t TM)", "Keine zusätzliche Flächenlagerung"], key="pv_torf_lagerung_art")
+                    lagerung_art_tmp = st.selectbox(
+                        "Welche Lagerungsart möchten Sie wählen?",
+                        ["Miete / BigBag auf befestigtem Platz (8,50 €/t TM)", "Keine zusätzliche Flächenlagerung"],
+                        key="pv_torf_lagerung_art",
+                    )
             elif verwertung_tmp == "Tierhaltung":
                 th_res = render_tierhaltung_auswahl("pv_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, aktiv=True)
                 tier_vermarktung_art_tmp = th_res["einstieg_art"]
@@ -473,9 +889,17 @@ with tab1:
                 tier_haltung_tmp = th_res["haltung_system"]
                 tier_produktionsziel_tmp = th_res["produktionsziel"]
             elif verwertung_tmp == "Nasswiese":
-                folge_tmp = st.selectbox("Welche Nasswiesen-Nutzung unter PV soll erfolgen?", [e[0] for e in NASSWIESE_PFADE["Landwirtschaftliche Nutzung"]], key="pv_nw_folge")
+                folge_tmp = st.selectbox(
+                    "Welche Nasswiesen-Nutzung unter PV soll erfolgen?",
+                    [e[0] for e in NASSWIESE_PFADE["Landwirtschaftliche Nutzung"]],
+                    key="pv_nw_folge",
+                )
         elif bewirtschaftung == "Nasswiese":
-            verwertung_tmp = st.selectbox("Welche Nutzung auf der Nasswiese streben Sie an?", ["Tierhaltung", "Landwirtschaftliche Nutzung", "Stoffliche und industrielle Verwertung", "Energetische Verwertung"], key="sel_verwertung_nasswiese")
+            verwertung_tmp = st.selectbox(
+                "Welche Nutzung auf der Nasswiese streben Sie an?",
+                ["Tierhaltung", "Landwirtschaftliche Nutzung", "Stoffliche und industrielle Verwertung", "Energetische Verwertung"],
+                key="sel_verwertung_nasswiese",
+            )
             if verwertung_tmp == "Tierhaltung":
                 th_res = render_tierhaltung_auswahl("nasswiese_th", flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, aktiv=True)
                 tier_vermarktung_art_tmp = th_res["einstieg_art"]
@@ -485,13 +909,29 @@ with tab1:
                 tier_produktionsziel_tmp = th_res["produktionsziel"]
                 folge_tmp = th_res["folge"]
             elif verwertung_tmp == "Landwirtschaftliche Nutzung":
-                folge_tmp = st.selectbox("Welche landwirtschaftliche Nutzung soll erfolgen?", [e[0] for e in NASSWIESE_PFADE["Landwirtschaftliche Nutzung"]], key="nasswiese_landwirtschaft")
+                folge_tmp = st.selectbox(
+                    "Welche landwirtschaftliche Nutzung soll erfolgen?",
+                    [e[0] for e in NASSWIESE_PFADE["Landwirtschaftliche Nutzung"]],
+                    key="nasswiese_landwirtschaft",
+                )
             elif verwertung_tmp == "Stoffliche und industrielle Verwertung":
-                folge_tmp = st.selectbox("Welche stoffliche und industrielle Verwertung soll erfolgen?", [e[0] for e in NASSWIESE_PFADE["Stoffliche und industrielle Verwertung"]], key="nasswiese_stofflich")
+                folge_tmp = st.selectbox(
+                    "Welche stoffliche und industrielle Verwertung soll erfolgen?",
+                    [e[0] for e in NASSWIESE_PFADE["Stoffliche und industrielle Verwertung"]],
+                    key="nasswiese_stofflich",
+                )
             elif verwertung_tmp == "Energetische Verwertung":
-                folge_tmp = st.selectbox("Welche energetische Verwertung soll erfolgen?", ["Biogasproduktion", "Brennstoff-Pellets / Briketts", "Direkte Verbrennung", "Pflanzenkohle"], key="nasswiese_energetisch")
+                folge_tmp = st.selectbox(
+                    "Welche energetische Verwertung soll erfolgen?",
+                    ["Biogasproduktion", "Brennstoff-Pellets / Briketts", "Direkte Verbrennung", "Pflanzenkohle"],
+                    key="nasswiese_energetisch",
+                )
                 if folge_tmp == "Direkte Verbrennung":
-                    unter_folge_tmp = st.radio("In welcher Form erfolgt die direkte Verbrennung?", ["Häckselgut", "Ballen"], key="nasswiese_direkt_verbrennung_form")
+                    unter_folge_tmp = st.radio(
+                        "In welcher Form erfolgt die direkte Verbrennung?",
+                        ["Häckselgut", "Ballen"],
+                        key="nasswiese_direkt_verbrennung_form",
+                    )
             if verwertung_tmp != "Tierhaltung":
                 st.markdown("---")
                 st.subheader("Transport & Lagerung (Nasswiese)")
@@ -499,12 +939,23 @@ with tab1:
                 if transport_gewuenscht_tmp == "Ja":
                     transport_bekannt_tmp = st.radio("Wissen Sie, wie weit transportiert werden soll?", ["Ja", "Nein"], key="nasswiese_transport_bekannt")
                     if transport_bekannt_tmp == "Ja":
-                        transport_km_tmp = st.selectbox("Transportentfernung (km):", [5.0, 10.0, 20.0, 30.0, 50.0], index=2, format_func=lambda x: f"{x:g} km", key="nasswiese_transport_km")
+                        transport_km_tmp = st.selectbox(
+                            "Transportentfernung (km):",
+                            [5.0, 10.0, 20.0, 30.0, 50.0],
+                            index=2,
+                            format_func=lambda x: f"{x:g} km",
+                            key="nasswiese_transport_km",
+                        )
                     else:
                         st.info("Entfernung unbekannt – es wird mit dem Mittelwert aus **20 km** und **30 km** gerechnet.")
                 lagerung_geplant_tmp = st.radio("Möchten Sie lagern?", ["Nein", "Ja"], key="nasswiese_lagerung_geplant")
                 if lagerung_geplant_tmp == "Ja":
-                    lagerung_art_tmp = st.selectbox("Wo möchten Sie lagern?", nasswiese_lager_optionen(verwertung_tmp, folge_tmp, unter_folge_tmp), key="nasswiese_lagerung_art")
+                    lagerung_art_tmp = st.selectbox(
+                        "Wo möchten Sie lagern?",
+                        nasswiese_lager_optionen(verwertung_tmp, folge_tmp, unter_folge_tmp),
+                        key="nasswiese_lagerung_art",
+                    )
+
         st.session_state.moor_verwertung_val = verwertung_tmp
         st.session_state.moor_folge_val = folge_tmp
         st.session_state.moor_unter_folge_val = unter_folge_tmp
@@ -518,17 +969,33 @@ with tab1:
         st.session_state.moor_transport_km_val = transport_km_tmp
         st.session_state.moor_lagerung_geplant_val = lagerung_geplant_tmp
         st.session_state.moor_lagerung_art_val = lagerung_art_tmp
+
         verwertung, folge_auswahl, unter_folge_auswahl = verwertung_tmp, folge_tmp, unter_folge_tmp
         tier_art, tier_vermarktung_art, tier_haltungssystem = tier_art_tmp, tier_vermarktung_art_tmp, tier_haltung_tmp
         tier_produktionsziel, tier_mit_vns = tier_produktionsziel_tmp, tier_mit_vns_tmp
         transport_gewuenscht, transport_bekannt, transport_km = transport_gewuenscht_tmp, transport_bekannt_tmp, transport_km_tmp
         lagerung_geplant, lagerung_art = lagerung_geplant_tmp, lagerung_art_tmp
+
     moor_basis_co2 = {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 22.0}[moor_typ]
     vorher_aufschlag = 1.15 if vorher_nutzung == "Ackerland" else 1.0
     co2_minderung_moor = flaechen_groesse * moor_basis_co2 * vorher_aufschlag
     kauf_annuitaet_jahr = kaufkosten_gesamt / 10.0
-    if bewirtschaftung == "Tierhaltung" or (bewirtschaftung == "Nasswiese" and verwertung == "Tierhaltung") or (bewirtschaftung == "Paludi-PV" and verwertung == "Tierhaltung"):
-        tier_daten = berechne_tierhaltung_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, tier_art, tier_vermarktung_art, tier_haltungssystem, tier_produktionsziel, kaufkosten_gesamt, tier_mit_vns)
+
+    if (
+        bewirtschaftung == "Tierhaltung"
+        or (bewirtschaftung == "Nasswiese" and verwertung == "Tierhaltung")
+        or (bewirtschaftung == "Paludi-PV" and verwertung == "Tierhaltung")
+    ):
+        tier_daten = berechne_tierhaltung_kosten_und_erloes(
+            flaechen_groesse,
+            bisherige_ertraege_pro_ha,
+            tier_art,
+            tier_vermarktung_art,
+            tier_haltungssystem,
+            tier_produktionsziel,
+            kaufkosten_gesamt,
+            tier_mit_vns,
+        )
         pv_zusatz_kosten = flaechen_groesse * 33000.0 if bewirtschaftung == "Paludi-PV" else 0.0
         pv_zusatz_erloes = flaechen_groesse * 2.50 if bewirtschaftung == "Paludi-PV" else 0.0
         kosten_bauer_jahr = flaechen_groesse * (tier_daten["bereitstellung"] + tier_daten["tier_kosten"]) + kauf_annuitaet_jahr + pv_zusatz_kosten
@@ -536,13 +1003,36 @@ with tab1:
         erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + tier_daten["erloes_ha"]) + pv_zusatz_erloes
         netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
     elif bewirtschaftung == "Seggen":
-        s_daten = berechne_seggen_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, etablierungs_art, folge_auswahl, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt)
+        s_daten = berechne_seggen_kosten_und_erloes(
+            flaechen_groesse,
+            bisherige_ertraege_pro_ha,
+            etablierungs_art,
+            folge_auswahl,
+            transport_gewuenscht,
+            transport_bekannt,
+            transport_km,
+            lagerung_geplant,
+            lagerung_art,
+            kaufkosten_gesamt,
+        )
         kosten_bauer_jahr = flaechen_groesse * s_daten["kosten_bauer_ha"]
         kosten_volk_jahr = flaechen_groesse * s_daten["kosten_volk_ha"]
         erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + s_daten["erloes_ha"])
         netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
     elif bewirtschaftung == "Torfmoos" or (bewirtschaftung == "Paludi-PV" and verwertung == "Torfmoos"):
-        t_daten = berechne_torfmoos_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, torfmoos_standort, verwertung or "Kultursubstrate herstellen (Weißtorf)", torfmoos_sonnentau, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt)
+        t_daten = berechne_torfmoos_kosten_und_erloes(
+            flaechen_groesse,
+            bisherige_ertraege_pro_ha,
+            torfmoos_standort,
+            verwertung or "Kultursubstrate herstellen (Weißtorf)",
+            torfmoos_sonnentau,
+            transport_gewuenscht,
+            transport_bekannt,
+            transport_km,
+            lagerung_geplant,
+            lagerung_art,
+            kaufkosten_gesamt,
+        )
         pv_zusatz_kosten = flaechen_groesse * 33000.0 if bewirtschaftung == "Paludi-PV" else 0.0
         pv_zusatz_erloes = flaechen_groesse * 2.50 if bewirtschaftung == "Paludi-PV" else 0.0
         kosten_bauer_jahr = flaechen_groesse * t_daten["kosten_bauer_ha"] + pv_zusatz_kosten
@@ -553,7 +1043,9 @@ with tab1:
         nw_zuschlag_erloes = 0.0
         nw_zuschlag_kosten = 0.0
         if verwertung == "Nasswiese":
-            nw_pv = berechne_nasswiese_biomasse_kosten_und_erloes(flaechen_groesse, 0.0, "Landwirtschaftliche Nutzung", folge_auswahl or "Heu", None, "Nein", "Nein", 20.0, "Nein", None, 0.0)
+            nw_pv = berechne_nasswiese_biomasse_kosten_und_erloes(
+                flaechen_groesse, 0.0, "Landwirtschaftliche Nutzung", folge_auswahl or "Heu", None, "Nein", "Nein", 20.0, "Nein", None, 0.0
+            )
             nw_zuschlag_erloes = flaechen_groesse * nw_pv["erloes_ha"]
             nw_zuschlag_kosten = flaechen_groesse * nw_pv["kosten_bauer_ha"]
         kosten_bauer_jahr = flaechen_groesse * 33000.0 + nw_zuschlag_kosten + kauf_annuitaet_jahr
@@ -561,7 +1053,19 @@ with tab1:
         erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + 2.50) + nw_zuschlag_erloes
         netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
     elif bewirtschaftung == "Nasswiese":
-        nw_daten = berechne_nasswiese_biomasse_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, verwertung, folge_auswahl, unter_folge_auswahl, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt)
+        nw_daten = berechne_nasswiese_biomasse_kosten_und_erloes(
+            flaechen_groesse,
+            bisherige_ertraege_pro_ha,
+            verwertung,
+            folge_auswahl,
+            unter_folge_auswahl,
+            transport_gewuenscht,
+            transport_bekannt,
+            transport_km,
+            lagerung_geplant,
+            lagerung_art,
+            kaufkosten_gesamt,
+        )
         kosten_bauer_jahr = flaechen_groesse * nw_daten["kosten_bauer_ha"]
         kosten_volk_jahr = flaechen_groesse * nw_daten["kosten_volk_ha"]
         erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + nw_daten["erloes_ha"])
@@ -571,8 +1075,10 @@ with tab1:
         kosten_volk_jahr = flaechen_groesse * 1500.0 + kauf_annuitaet_jahr
         erloes_moor = flaechen_groesse * (bisherige_ertraege_pro_ha + 850.0)
         netto_ertrag_moor = erloes_moor - kosten_bauer_jahr
+
     kosten_pro_t_bauer = (kosten_bauer_jahr / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0
     kosten_pro_t_volk = (kosten_volk_jahr / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0
+
     if st.session_state.moor_step == 2:
         st.markdown("---")
         col1, col2 = st.columns(2)
@@ -586,16 +1092,32 @@ with tab1:
             st.metric(label="Netto-Ertrag (Erlös - Kosten Bauer)", value=f"{netto_ertrag_moor:,.2f} €/Jahr")
         if bewirtschaftung == "Paludi-PV":
             strom_erzeugung_mwh = flaechen_groesse * PV_STROM_MWH_HA.get(bundesland, 450.0)
-            st.info(f"⚡ **Durchschnittliche PV-Stromerzeugung ({bundesland}):** {strom_erzeugung_mwh:,.1f} MWh/Jahr ({PV_STROM_MWH_HA.get(bundesland, 450.0):,.1f} MWh/ha/a)")
+            st.info(
+                f"⚡ **Durchschnittliche PV-Stromerzeugung ({bundesland}):** {strom_erzeugung_mwh:,.1f} MWh/Jahr ({PV_STROM_MWH_HA.get(bundesland, 450.0):,.1f} MWh/ha/a)"
+            )
+
 with tab2:
     st.header("BECCS-Berechnung (Carbon Capture & Storage)")
-    beccs_technologie = st.selectbox("Technologie zur CO₂-Abscheidung:", ["Aminwäsche (Post-Combustion)", "Oxyfuel-Verfahren", "Druckwechseladsorption (PSA)"], key="beccs_tech")
+    beccs_technologie = st.selectbox(
+        "Technologie zur CO₂-Abscheidung:",
+        ["Aminwäsche (Post-Combustion)", "Oxyfuel-Verfahren", "Druckwechseladsorption (PSA)"],
+        key="beccs_tech",
+    )
     bauflaeche = st.number_input("Baufläche der BECCS-Anlage (m²):", min_value=0.0, value=2500.0, step=100.0, key="beccs_flaeche")
-    biomasse_herkunft = st.selectbox("Herkunft der Biomasse:", ["Regional (< 50 km)", "National (50 - 200 km)", "International (> 200 km)"], key="beccs_herkunft")
-    biomasse_art = st.selectbox("Woraus besteht die Biomasse (Zusammensetzung):", ["Forstrestholz / Altholz", "Landwirtschaftliche Reststoffe (Stroh)", "Spezielle Energiepflanzen (Miscanthus)"], key="beccs_art")
+    biomasse_herkunft = st.selectbox(
+        "Herkunft der Biomasse:",
+        ["Regional (< 50 km)", "National (50 - 200 km)", "International (> 200 km)"],
+        key="beccs_herkunft",
+    )
+    biomasse_art = st.selectbox(
+        "Woraus besteht die Biomasse (Zusammensetzung):",
+        ["Forstrestholz / Altholz", "Landwirtschaftliche Reststoffe (Stroh)", "Spezielle Energiepflanzen (Miscanthus)"],
+        key="beccs_art",
+    )
     biomasse_menge = st.number_input("Biomasse-Einsatz (t/Jahr):", min_value=0.0, value=5000.0, step=100.0, key="beccs_biomasse")
     abscheide_grad = st.slider("CO₂-Abscheidegrad (%):", min_value=50, max_value=100, value=90, key="beccs_grad")
     co2_preis = st.number_input("Aktueller CO₂-Zertifikatspreis (€/t CO₂):", min_value=0.0, value=120.0, step=5.0, key="beccs_preis")
+
     tech_kosten_faktor = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}[beccs_technologie]
     herkunft_faktor = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}[biomasse_herkunft]
     biomasse_faktor = {"Forstrestholz / Altholz": 15.0, "Landwirtschaftliche Reststoffe (Stroh)": 20.0, "Spezielle Energiepflanzen (Miscanthus)": 40.0}[biomasse_art]
@@ -606,6 +1128,7 @@ with tab2:
     co2_erloes_beccs = co2_abgeschieden * co2_preis
     gewinn_verlust_beccs = co2_erloes_beccs - gesamtkosten_jahr_beccs
     beccs_volk_kosten_jahr = gesamtkosten_jahr_beccs * 0.4
+
     st.markdown("---")
     col1, col2 = st.columns(2)
     with col1:
@@ -614,6 +1137,7 @@ with tab2:
     with col2:
         st.metric(label="Kosten pro Tonne CO₂", value=f"{kosten_pro_tonne_beccs:,.2f} € / t CO₂")
         st.metric(label="Netto-Ertrag (Erlös - Kosten)", value=f"{gewinn_verlust_beccs:,.2f} €/Jahr")
+
 with tab3:
     st.header("📊 10-Jahres-Vergleich: Moor & BECCS")
     jahre = list(range(1, 11))
@@ -624,6 +1148,7 @@ with tab3:
     fig.add_trace(go.Scatter(x=jahre, y=[beccs_volk_kosten_jahr * j for j in jahre], mode="lines", name="BECCS: Kosten Volkswirtschaft", line=dict(color="blue", dash="solid")))
     fig.update_layout(title="Entwicklung über 10 Jahre (€)", xaxis_title="Jahre", yaxis_title="Euro (€)", template="plotly_white")
     st.plotly_chart(fig, use_container_width=True)
+
 SCHILF_VERWERTUNG_BASIS = {
     "Dachreet / Baustoff": (980.00, 1500.00, "dachschilf"),
     "Gepresste Ballen (40 €/t)": (1400.00, 1275.00, "ballen"),
@@ -648,13 +1173,29 @@ ROHRGLANZGRAS_VERWERTUNG_BASIS = {
     "Briketts (60,00 €/t)": (1008.00, 949.00, "pellets"),
     "Bio- / Aktivkohle (Pyrolyse)": (1738.00, 1752.00, "kohle"),
 }
-def berechne_schilf_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, folge, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt):
+
+
+def berechne_schilf_kosten_und_erloes(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    folge,
+    transport_gewuenscht,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lager_art,
+    kaufkosten_gesamt,
+):
     k_basis, e_basis, grp = SCHILF_VERWERTUNG_BASIS.get(folge, (980.00, 1500.00, "dachschilf"))
     t_key = "dachschilf_gross" if (grp == "dachschilf" and flaechen_groesse >= 5.0) else ("dachschilf_klein" if grp == "dachschilf" else grp)
     t_kost = 0.0
     if transport_gewuenscht == "Ja":
         t_map = SCHILF_TRANSPORT_MATRIZEN.get(t_key, SCHILF_TRANSPORT_MATRIZEN["ballen"])
-        t_kost = t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0) if transport_bekannt == "Ja" else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        t_kost = (
+            t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0)
+            if transport_bekannt == "Ja"
+            else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        )
     l_kost = 0.0
     if lagerung_geplant == "Ja" and lager_art:
         if grp == "ballen":
@@ -669,31 +1210,68 @@ def berechne_schilf_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_h
     kosten_bauer_ha = k_basis + t_kost + l_kost + kauf_ann_ha
     kosten_volk_ha = 850.0 + k_basis + l_kost + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + e_basis) - kosten_bauer_ha) * flaechen_groesse
-    return {"kosten_bauer_ha": kosten_bauer_ha, "kosten_volk_ha": kosten_volk_ha, "erloes_ha": e_basis, "netto_gesamt": netto_gesamt}
-def berechne_rohrglanzgras_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, folge, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt):
+    return {
+        "kosten_bauer_ha": kosten_bauer_ha,
+        "kosten_volk_ha": kosten_volk_ha,
+        "erloes_ha": e_basis,
+        "netto_gesamt": netto_gesamt,
+    }
+
+
+def berechne_rohrglanzgras_kosten_und_erloes(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    folge,
+    transport_gewuenscht,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lager_art,
+    kaufkosten_gesamt,
+):
     k_basis, e_basis, grp = ROHRGLANZGRAS_VERWERTUNG_BASIS.get(folge, (605.00, 620.50, "ballen"))
     t_kost = 0.0
     if transport_gewuenscht == "Ja":
         t_map = SEGGEN_TRANSPORT_MATRIZEN.get(grp, SEGGEN_TRANSPORT_MATRIZEN["ballen"])
-        t_kost = t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0) if transport_bekannt == "Ja" else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        t_kost = (
+            t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0)
+            if transport_bekannt == "Ja"
+            else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        )
     l_kost = seggen_lager_kosten_basis(grp, lager_art) if lagerung_geplant == "Ja" else 0.0
     kauf_ann_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_bauer_ha = k_basis + t_kost + l_kost + kauf_ann_ha
     kosten_volk_ha = 850.0 + k_basis + l_kost + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + e_basis) - kosten_bauer_ha) * flaechen_groesse
-    return {"kosten_bauer_ha": kosten_bauer_ha, "kosten_volk_ha": kosten_volk_ha, "erloes_ha": e_basis, "netto_gesamt": netto_gesamt}
-    WEITERE_KULTUR_FALLBACK = {
+    return {
+        "kosten_bauer_ha": kosten_bauer_ha,
+        "kosten_volk_ha": kosten_volk_ha,
+        "erloes_ha": e_basis,
+        "netto_gesamt": netto_gesamt,
+    }
+
+
+WEITERE_KULTUR_FALLBACK = {
     "Schwarzerle": {"kosten_bauer_ha": 780.0, "kosten_volk_ha": 1630.0, "erloes_ha": 1150.0},
     "Rohrkolben": {"kosten_bauer_ha": 890.0, "kosten_volk_ha": 1740.0, "erloes_ha": 1320.0},
 }
+
+
 def berechne_weitere_kultur_fallback(kultur_name, flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt):
     basis = WEITERE_KULTUR_FALLBACK.get(kultur_name, {"kosten_bauer_ha": 650.0, "kosten_volk_ha": 1500.0, "erloes_ha": 850.0})
     kauf_ann_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_bauer_ha = basis["kosten_bauer_ha"] + kauf_ann_ha
     kosten_volk_ha = basis["kosten_volk_ha"] + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + basis["erloes_ha"]) - kosten_bauer_ha) * flaechen_groesse
-    return {"kosten_bauer_ha": kosten_bauer_ha, "kosten_volk_ha": kosten_volk_ha, "erloes_ha": basis["erloes_ha"], "netto_gesamt": netto_gesamt}
-    if bewirtschaftung in ["Schilf", "Rohrglanzgras", "Schwarzerle", "Rohrkolben"]:
+    return {
+        "kosten_bauer_ha": kosten_bauer_ha,
+        "kosten_volk_ha": kosten_volk_ha,
+        "erloes_ha": basis["erloes_ha"],
+        "netto_gesamt": netto_gesamt,
+    }
+
+
+if bewirtschaftung in ["Schilf", "Rohrglanzgras", "Schwarzerle", "Rohrkolben"]:
     st.markdown("---")
     st.subheader(f"Ergänzende Optionen & Auswertung ({bewirtschaftung})")
     if bewirtschaftung == "Schilf":
@@ -701,11 +1279,27 @@ def berechne_weitere_kultur_fallback(kultur_name, flaechen_groesse, bisherige_er
         schilf_grp = SCHILF_VERWERTUNG_BASIS[schilf_folge][2]
         schilf_t_gew = st.radio("Transport für Schilf einplanen?", ["Nein", "Ja"], key="b9_schilf_t_gew")
         schilf_t_bek = st.radio("Transportentfernung bekannt?", ["Ja", "Nein"], key="b9_schilf_t_bek") if schilf_t_gew == "Ja" else "Nein"
-        schilf_t_km = st.selectbox("Entfernung (km):", [5.0, 10.0, 20.0, 30.0, 50.0], index=2, format_func=lambda x: f"{x:g} km", key="b9_schilf_t_km") if (schilf_t_gew == "Ja" and schilf_t_bek == "Ja") else 20.0
+        schilf_t_km = (
+            st.selectbox(
+                "Entfernung (km):",
+                [5.0, 10.0, 20.0, 30.0, 50.0],
+                index=2,
+                format_func=lambda x: f"{x:g} km",
+                key="b9_schilf_t_km",
+            )
+            if (schilf_t_gew == "Ja" and schilf_t_bek == "Ja")
+            else 20.0
+        )
         schilf_l_gew = st.radio("Lagerung für Schilf einplanen?", ["Nein", "Ja"], key="b9_schilf_l_gew")
-        schilf_lager_opts = ["In einer Halle", "In einem Altgebäude", "Auf einer freien Fläche mit Abdeckung"] if schilf_grp == "ballen" else (["In einer Halle"] if schilf_grp in ["pellets", "kohle"] else ["In einer Halle", "Auf einer freien Fläche mit Abdeckung"])
+        schilf_lager_opts = (
+            ["In einer Halle", "In einem Altgebäude", "Auf einer freien Fläche mit Abdeckung"]
+            if schilf_grp == "ballen"
+            else (["In einer Halle"] if schilf_grp in ["pellets", "kohle"] else ["In einer Halle", "Auf einer freien Fläche mit Abdeckung"])
+        )
         schilf_l_art = st.selectbox("Lagerart (Schilf):", schilf_lager_opts, key="b9_schilf_l_art") if schilf_l_gew == "Ja" else None
-        schilf_res = berechne_schilf_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, schilf_folge, schilf_t_gew, schilf_t_bek, schilf_t_km, schilf_l_gew, schilf_l_art, kaufkosten_gesamt)
+        schilf_res = berechne_schilf_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, schilf_folge, schilf_t_gew, schilf_t_bek, schilf_t_km, schilf_l_gew, schilf_l_art, kaufkosten_gesamt
+        )
         schilf_kb = flaechen_groesse * schilf_res["kosten_bauer_ha"]
         schilf_kv = flaechen_groesse * schilf_res["kosten_volk_ha"]
         schilf_netto = schilf_res["netto_gesamt"]
@@ -717,10 +1311,22 @@ def berechne_weitere_kultur_fallback(kultur_name, flaechen_groesse, bisherige_er
         rg_grp = ROHRGLANZGRAS_VERWERTUNG_BASIS[rg_folge][2]
         rg_t_gew = st.radio("Transport für Rohrglanzgras einplanen?", ["Nein", "Ja"], key="b9_rg_t_gew")
         rg_t_bek = st.radio("Transportentfernung bekannt?", ["Ja", "Nein"], key="b9_rg_t_bek") if rg_t_gew == "Ja" else "Nein"
-        rg_t_km = st.selectbox("Entfernung (km):", [5.0, 10.0, 20.0, 30.0, 50.0], index=2, format_func=lambda x: f"{x:g} km", key="b9_rg_t_km") if (rg_t_gew == "Ja" and rg_t_bek == "Ja") else 20.0
+        rg_t_km = (
+            st.selectbox(
+                "Entfernung (km):",
+                [5.0, 10.0, 20.0, 30.0, 50.0],
+                index=2,
+                format_func=lambda x: f"{x:g} km",
+                key="b9_rg_t_km",
+            )
+            if (rg_t_gew == "Ja" and rg_t_bek == "Ja")
+            else 20.0
+        )
         rg_l_gew = st.radio("Lagerung für Rohrglanzgras einplanen?", ["Nein", "Ja"], key="b9_rg_l_gew")
         rg_l_art = st.selectbox("Lagerart (Rohrglanzgras):", seggen_lager_optionen_fuer_gruppe(rg_grp), key="b9_rg_l_art") if rg_l_gew == "Ja" else None
-        rg_res = berechne_rohrglanzgras_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, rg_folge, rg_t_gew, rg_t_bek, rg_t_km, rg_l_gew, rg_l_art, kaufkosten_gesamt)
+        rg_res = berechne_rohrglanzgras_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, rg_folge, rg_t_gew, rg_t_bek, rg_t_km, rg_l_gew, rg_l_art, kaufkosten_gesamt
+        )
         rg_kb = flaechen_groesse * rg_res["kosten_bauer_ha"]
         rg_kv = flaechen_groesse * rg_res["kosten_volk_ha"]
         rg_netto = rg_res["netto_gesamt"]
@@ -735,96 +1341,182 @@ def berechne_weitere_kultur_fallback(kultur_name, flaechen_groesse, bisherige_er
         st.metric(f"Kosten / Jahr (Bauer – {bewirtschaftung})", f"{fb_kb:,.2f} €")
         st.metric(f"Kosten / Jahr (Volkswirtschaft – {bewirtschaftung})", f"{fb_kv:,.2f} €")
         st.metric(f"Netto-Ertrag / Jahr ({bewirtschaftung})", f"{fb_netto:,.2f} €")
-        def beste_seggen_folge_ermitteln(flaechen_groesse, bisherige_ertraege_pro_ha, etab_art, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt):
+
+
+def beste_seggen_folge_ermitteln(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    etab_art,
+    transport_gewuenscht,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lager_art,
+    kaufkosten_gesamt,
+):
     opt, _ = beste_option_ermitteln(
         list(SEGGEN_VERWERTUNG_BASIS.keys()),
-        lambda f: berechne_seggen_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, etab_art, f, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt)["netto_gesamt"]
+        lambda f: berechne_seggen_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, etab_art, f, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt
+        )["netto_gesamt"],
     )
     return opt
-def beste_torfmoos_verwertung_ermitteln(flaechen_groesse, bisherige_ertraege_pro_ha, standort, mit_sonnentau, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt):
-    opts = ["Kultursubstrate herstellen (Weißtorf)", "Kultursubstrate herstellen (Orchideenzucht)", "Saatgut ernten", "Verbands- & Hygieneartikel", "Absorptionsmittel & Wasserfilter", "Gartenbau-Substrat"]
+
+
+def beste_torfmoos_verwertung_ermitteln(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    standort,
+    mit_sonnentau,
+    transport_gewuenscht,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lager_art,
+    kaufkosten_gesamt,
+):
+    opts = [
+        "Kultursubstrate herstellen (Weißtorf)",
+        "Kultursubstrate herstellen (Orchideenzucht)",
+        "Saatgut ernten",
+        "Verbands- & Hygieneartikel",
+        "Absorptionsmittel & Wasserfilter",
+        "Gartenbau-Substrat",
+    ]
     opt, _ = beste_option_ermitteln(
         opts,
-        lambda v: berechne_torfmoos_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, standort, v, mit_sonnentau, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt)["netto_gesamt"]
+        lambda v: berechne_torfmoos_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, standort, v, mit_sonnentau, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt
+        )["netto_gesamt"],
     )
     return opt
-def beste_schilf_folge_ermitteln(flaechen_groesse, bisherige_ertraege_pro_ha, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt):
+
+
+def beste_schilf_folge_ermitteln(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    transport_gewuenscht,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lager_art,
+    kaufkosten_gesamt,
+):
     opt, _ = beste_option_ermitteln(
         list(SCHILF_VERWERTUNG_BASIS.keys()),
-        lambda f: berechne_schilf_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, f, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt)["netto_gesamt"]
+        lambda f: berechne_schilf_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, f, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt
+        )["netto_gesamt"],
     )
     return opt
-def beste_rohrglanzgras_folge_ermitteln(flaechen_groesse, bisherige_ertraege_pro_ha, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt):
+
+
+def beste_rohrglanzgras_folge_ermitteln(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    transport_gewuenscht,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lager_art,
+    kaufkosten_gesamt,
+):
     opt, _ = beste_option_ermitteln(
         list(ROHRGLANZGRAS_VERWERTUNG_BASIS.keys()),
-        lambda f: berechne_rohrglanzgras_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, f, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt)["netto_gesamt"]
+        lambda f: berechne_rohrglanzgras_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, f, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt
+        )["netto_gesamt"],
     )
     return opt
-    if "b11_zusammenfassung" not in st.session_state:
+
+
+if "b11_zusammenfassung" not in st.session_state:
     st.session_state.b11_zusammenfassung = True
+
 with st.expander("📋 Modell-Zusammenfassung & Offene Punkte", expanded=False):
     st.markdown(
         """
-        * **Seggen**: Etablierungskosten und Erlös-/Transport-/Lagerfaktoren für *Natürliche Sukzession* (0,78), *Saat* (0,92) und *Anpflanzung* (1,0) sind hinterlegt.
-        * **Torfmoos**: Abfrage für *Ansaat* / *Anpflanzung* (ohne spontane Sukzession), Untergrund/System, *Sonnentau*-Zuschläge, Lieferung und Lagerung ist aktiv.
-        * **Paludi-PV**: 33.000 €/ha/a PV-Kosten, 2,50 €/ha/a Vergütung, bundeslandspezifische Stromerzeugung (MWh/ha/a) sowie kombinierte Unternutzungen sind integriert.
-        * **Schilf & Rohrglanzgras**: Verwertungs-, Transport- und Lagerlogik sind ergänzt; *Schwarzerle* und *Rohrkolben* laufen aktuell über Basis-Kennzahlen.
+- **Seggen**: Etablierungskosten und Erlös-/Transport-/Lagerfaktoren für *Natürliche Sukzession* (0,78), *Saat* (0,92) und *Anpflanzung* (1,0) sind hinterlegt.
+- **Torfmoos**: Abfrage für *Ansaat* / *Anpflanzung* (ohne spontane Sukzession), Untergrund/System, *Sonnentau*-Zuschläge, Lieferung und Lagerung ist aktiv.
+- **Paludi-PV**: 33.000 €/ha/a PV-Kosten, 2,50 €/ha/a Vergütung, bundeslandspezifische Stromerzeugung (MWh/ha/a) sowie kombinierte Unternutzungen sind integriert.
+- **Schilf & Rohrglanzgras**: Verwertungs-, Transport- und Lagerlogik sind ergänzt; *Schwarzerle* und *Rohrkolben* laufen aktuell über Basis-Kennzahlen.
         """
     )
-    def render_bestwert_empfehlung_box(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland, moor_typ, vorher_nutzung):
+
+
+def render_bestwert_empfehlung_box(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland, moor_typ, vorher_nutzung):
     kandidaten = {}
     for nw_f in [e[0] for e in NASSWIESE_PFADE["Landwirtschaftliche Nutzung"]]:
-        d = berechne_nasswiese_biomasse_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, "Landwirtschaftliche Nutzung", nw_f, None, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt)
+        d = berechne_nasswiese_biomasse_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, "Landwirtschaftliche Nutzung", nw_f, None, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt
+        )
         kandidaten[f"Nasswiese – {nw_f}"] = d["netto_gesamt"]
     for sg_f in SEGGEN_VERWERTUNG_BASIS.keys():
-        d = berechne_seggen_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, "Anpflanzung", sg_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt)
+        d = berechne_seggen_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, "Anpflanzung", sg_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt
+        )
         kandidaten[f"Seggen (Anpflanzung) – {sg_f}"] = d["netto_gesamt"]
     for tm_s in TORFMOOS_STANDORTE.keys():
-        d = berechne_torfmoos_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, tm_s, "Saatgut ernten", "Ja", "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt)
+        d = berechne_torfmoos_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, tm_s, "Saatgut ernten", "Ja", "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt
+        )
         kandidaten[f"Torfmoos + Sonnentau ({tm_s}) – Saatgut ernten"] = d["netto_gesamt"]
     for sc_f in SCHILF_VERWERTUNG_BASIS.keys():
-        d = berechne_schilf_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, sc_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt)
+        d = berechne_schilf_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, sc_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt
+        )
         kandidaten[f"Schilf – {sc_f}"] = d["netto_gesamt"]
     for rg_f in ROHRGLANZGRAS_VERWERTUNG_BASIS.keys():
-        d = berechne_rohrglanzgras_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, rg_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt)
+        d = berechne_rohrglanzgras_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, rg_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt
+        )
         kandidaten[f"Rohrglanzgras – {rg_f}"] = d["netto_gesamt"]
     if kandidaten:
         best_name = max(kandidaten, key=kandidaten.get)
         best_netto = kandidaten[best_name]
         st.success(f"🏆 **Höchster Netto-Erlös im Vergleich (ohne Transport/Lager):** :green[**{best_name}**] mit **{best_netto:,.2f} €/Jahr**")
-        if "b13_export_ready" not in st.session_state:
+
+
+if "b13_export_ready" not in st.session_state:
     st.session_state.b13_export_ready = True
+
 with st.expander("📥 Parameter- & Ergebnis-Schnellübersicht", expanded=False):
-    st.write({
-        "Bundesland": st.session_state.get("moor_bundesland_val", "Schleswig-Holstein"),
-        "Flaeche_ha": st.session_state.get("moor_flaeche_val", 10.0),
-        "Moortyp": st.session_state.get("moor_typ_val", "Hochmoor"),
-        "Bewirtschaftung": st.session_state.get("moor_bewirtschaftung_val", "Nasswiese"),
-        "Etablierung": st.session_state.get("moor_etablierung_val", None),
-        "Verwertung": st.session_state.get("moor_verwertung_val", None),
-        "Folge": st.session_state.get("moor_folge_val", None),
-    })
-    if st.session_state.get("moor_step", 0) == 2:
-    render_bestwert_empfehlung_box(
-        st.session_state.get("moor_flaeche_val", 10.0),
-        st.session_state.get("moor_ertrag_val", 800.0),
-        st.session_state.get("moor_kaufkosten_val", 0.0),
-        st.session_state.get("moor_bundesland_val", "Schleswig-Holstein"),
-        st.session_state.get("moor_typ_val", "Hochmoor"),
-        st.session_state.get("moor_vorher_val", "Grünland"),
+    st.write(
+        {
+            "Bundesland": st.session_state.get("moor_bundesland_val", "Schleswig-Holstein"),
+            "Flaeche_ha": st.session_state.get("moor_flaeche_val", 10.0),
+            "Moortyp": st.session_state.get("moor_typ_val", "Hochmoor"),
+            "Bewirtschaftung": st.session_state.get("moor_bewirtschaftung_val", "Nasswiese"),
+            "Etablierung": st.session_state.get("moor_etablierung_val", None),
+            "Verwertung": st.session_state.get("moor_verwertung_val", None),
+            "Folge": st.session_state.get("moor_folge_val", None),
+        }
     )
-    export_df = pd.DataFrame([{
-        "Bundesland": st.session_state.get("moor_bundesland_val", "Schleswig-Holstein"),
-        "Flaeche_ha": st.session_state.get("moor_flaeche_val", 10.0),
-        "Moortyp": st.session_state.get("moor_typ_val", "Hochmoor"),
-        "Bewirtschaftung": st.session_state.get("moor_bewirtschaftung_val", "Nasswiese"),
-        "Verwertung": st.session_state.get("moor_verwertung_val", None),
-        "Folge": st.session_state.get("moor_folge_val", None),
-        "Transport_gewuenscht": st.session_state.get("moor_transport_gewuenscht_val", "Nein"),
-        "Transport_km": st.session_state.get("moor_transport_km_val", 20.0),
-        "Lagerung_geplant": st.session_state.get("moor_lagerung_geplant_val", "Nein"),
-        "Lagerung_art": st.session_state.get("moor_lagerung_art_val", None),
-    }])
+    if st.session_state.get("moor_step", 0) == 2:
+        render_bestwert_empfehlung_box(
+            st.session_state.get("moor_flaeche_val", 10.0),
+            st.session_state.get("moor_ertrag_val", 800.0),
+            st.session_state.get("moor_kaufkosten_val", 0.0),
+            st.session_state.get("moor_bundesland_val", "Schleswig-Holstein"),
+            st.session_state.get("moor_typ_val", "Hochmoor"),
+            st.session_state.get("moor_vorher_val", "Grünland"),
+        )
+    export_df = pd.DataFrame(
+        [
+            {
+                "Bundesland": st.session_state.get("moor_bundesland_val", "Schleswig-Holstein"),
+                "Flaeche_ha": st.session_state.get("moor_flaeche_val", 10.0),
+                "Moortyp": st.session_state.get("moor_typ_val", "Hochmoor"),
+                "Bewirtschaftung": st.session_state.get("moor_bewirtschaftung_val", "Nasswiese"),
+                "Verwertung": st.session_state.get("moor_verwertung_val", None),
+                "Folge": st.session_state.get("moor_folge_val", None),
+                "Transport_gewuenscht": st.session_state.get("moor_transport_gewuenscht_val", "Nein"),
+                "Transport_km": st.session_state.get("moor_transport_km_val", 20.0),
+                "Lagerung_geplant": st.session_state.get("moor_lagerung_geplant_val", "Nein"),
+                "Lagerung_art": st.session_state.get("moor_lagerung_art_val", None),
+            }
+        ]
+    )
     st.download_button(
         label="⬇️ Auswahl & Parameter als CSV herunterladen",
         data=export_df.to_csv(index=False).encode("utf-8"),
@@ -832,29 +1524,74 @@ with st.expander("📥 Parameter- & Ergebnis-Schnellübersicht", expanded=False)
         mime="text/csv",
         key="b14_csv_download",
     )
-    def erstelle_vergleichstabelle_kulturen(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt):
+
+
+def erstelle_vergleichstabelle_kulturen(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt):
     zeilen = []
     for nw_f in [e[0] for e in NASSWIESE_PFADE["Landwirtschaftliche Nutzung"]]:
-        d = berechne_nasswiese_biomasse_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, "Landwirtschaftliche Nutzung", nw_f, None, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt)
-        zeilen.append({"Kultur": "Nasswiese", "Option": nw_f, "Kosten_Bauer_EUR_a": round(flaechen_groesse * d["kosten_bauer_ha"], 2), "Erloes_EUR_a": round(flaechen_groesse * (bisherige_ertraege_pro_ha + d["erloes_ha"]), 2), "Netto_EUR_a": round(d["netto_gesamt"], 2)})
+        d = berechne_nasswiese_biomasse_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, "Landwirtschaftliche Nutzung", nw_f, None, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt
+        )
+        zeilen.append(
+            {
+                "Kultur": "Nasswiese",
+                "Option": nw_f,
+                "Kosten_Bauer_EUR_a": round(flaechen_groesse * d["kosten_bauer_ha"], 2),
+                "Erloes_EUR_a": round(flaechen_groesse * (bisherige_ertraege_pro_ha + d["erloes_ha"]), 2),
+                "Netto_EUR_a": round(d["netto_gesamt"], 2),
+            }
+        )
     for sg_f in SEGGEN_VERWERTUNG_BASIS.keys():
-        d = berechne_seggen_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, "Anpflanzung", sg_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt)
-        zeilen.append({"Kultur": "Seggen (Anpflanzung)", "Option": sg_f, "Kosten_Bauer_EUR_a": round(flaechen_groesse * d["kosten_bauer_ha"], 2), "Erloes_EUR_a": round(flaechen_groesse * (bisherige_ertraege_pro_ha + d["erloes_ha"]), 2), "Netto_EUR_a": round(d["netto_gesamt"], 2)})
+        d = berechne_seggen_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, "Anpflanzung", sg_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt
+        )
+        zeilen.append(
+            {
+                "Kultur": "Seggen (Anpflanzung)",
+                "Option": sg_f,
+                "Kosten_Bauer_EUR_a": round(flaechen_groesse * d["kosten_bauer_ha"], 2),
+                "Erloes_EUR_a": round(flaechen_groesse * (bisherige_ertraege_pro_ha + d["erloes_ha"]), 2),
+                "Netto_EUR_a": round(d["netto_gesamt"], 2),
+            }
+        )
     for sc_f in SCHILF_VERWERTUNG_BASIS.keys():
-        d = berechne_schilf_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, sc_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt)
-        zeilen.append({"Kultur": "Schilf", "Option": sc_f, "Kosten_Bauer_EUR_a": round(flaechen_groesse * d["kosten_bauer_ha"], 2), "Erloes_EUR_a": round(flaechen_groesse * (bisherige_ertraege_pro_ha + d["erloes_ha"]), 2), "Netto_EUR_a": round(d["netto_gesamt"], 2)})
+        d = berechne_schilf_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, sc_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt
+        )
+        zeilen.append(
+            {
+                "Kultur": "Schilf",
+                "Option": sc_f,
+                "Kosten_Bauer_EUR_a": round(flaechen_groesse * d["kosten_bauer_ha"], 2),
+                "Erloes_EUR_a": round(flaechen_groesse * (bisherige_ertraege_pro_ha + d["erloes_ha"]), 2),
+                "Netto_EUR_a": round(d["netto_gesamt"], 2),
+            }
+        )
     for rg_f in ROHRGLANZGRAS_VERWERTUNG_BASIS.keys():
-        d = berechne_rohrglanzgras_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, rg_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt)
-        zeilen.append({"Kultur": "Rohrglanzgras", "Option": rg_f, "Kosten_Bauer_EUR_a": round(flaechen_groesse * d["kosten_bauer_ha"], 2), "Erloes_EUR_a": round(flaechen_groesse * (bisherige_ertraege_pro_ha + d["erloes_ha"]), 2), "Netto_EUR_a": round(d["netto_gesamt"], 2)})
+        d = berechne_rohrglanzgras_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, rg_f, "Nein", "Nein", 20.0, "Nein", None, kaufkosten_gesamt
+        )
+        zeilen.append(
+            {
+                "Kultur": "Rohrglanzgras",
+                "Option": rg_f,
+                "Kosten_Bauer_EUR_a": round(flaechen_groesse * d["kosten_bauer_ha"], 2),
+                "Erloes_EUR_a": round(flaechen_groesse * (bisherige_ertraege_pro_ha + d["erloes_ha"]), 2),
+                "Netto_EUR_a": round(d["netto_gesamt"], 2),
+            }
+        )
     return pd.DataFrame(zeilen)
-    with st.expander("📊 Vergleichstabelle aller hinterlegten Kulturen & Verwertungen", expanded=False):
+
+
+with st.expander("📊 Vergleichstabelle aller hinterlegten Kulturen & Verwertungen", expanded=False):
     df_vergleich = erstelle_vergleichstabelle_kulturen(
         st.session_state.get("moor_flaeche_val", 10.0),
         st.session_state.get("moor_ertrag_val", 800.0),
         st.session_state.get("moor_kaufkosten_val", 0.0),
     )
     st.dataframe(df_vergleich, use_container_width=True)
-    SCHWARZERLE_NUTZUNG_BASIS = {
+
+SCHWARZERLE_NUTZUNG_BASIS = {
     "Kurzumtrieb (Wertholz / Energieholz)": (820.00, 1450.00, "haeck_gross"),
     "Langumtrieb (Sägeholz / Möbelholz)": (690.00, 1890.00, "ballen"),
     "Hackschnitzel / Thermische Verwertung": (760.00, 1120.00, "haeck_gross"),
@@ -866,56 +1603,117 @@ ROHRKOLBEN_NUTZUNG_BASIS = {
     "Biogas-Substrat / Thermisch": (680.00, 540.00, "haeck_gross"),
     "Pellets / Briketts": (960.00, 1190.00, "pellets"),
 }
-def berechne_schwarzerle_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, etab_art, folge, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt):
+
+
+def berechne_schwarzerle_kosten_und_erloes(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    etab_art,
+    folge,
+    transport_gewuenscht,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lager_art,
+    kaufkosten_gesamt,
+):
     faktor = SEGGEN_ETAB_FAKTOR.get(etab_art, 0.92) if etab_art in SEGGEN_ETAB_FAKTOR else 1.0
     etab_kost = SEGGEN_ETAB_KOSTEN.get(etab_art, 250.0) if etab_art in SEGGEN_ETAB_KOSTEN else 250.0
     k_prod, e_basis, grp = SCHWARZERLE_NUTZUNG_BASIS.get(folge, (780.00, 1150.00, "haeck_gross"))
     t_basis = 0.0
     if transport_gewuenscht == "Ja":
         t_map = SCHILF_TRANSPORT_MATRIZEN.get(grp, SCHILF_TRANSPORT_MATRIZEN["haeck_gross"])
-        t_basis = t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0) if transport_bekannt == "Ja" else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        t_basis = (
+            t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0)
+            if transport_bekannt == "Ja"
+            else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        )
     l_basis = seggen_lager_kosten_basis(grp, lager_art) if lagerung_geplant == "Ja" else 0.0
     kauf_ann_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_bauer_ha = etab_kost + k_prod + (t_basis * faktor) + (l_basis * faktor) + kauf_ann_ha
     kosten_volk_ha = 850.0 + etab_kost + k_prod + (l_basis * faktor) + kauf_ann_ha
     erloes_ha = e_basis * faktor
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_bauer_ha) * flaechen_groesse
-    return {"kosten_bauer_ha": kosten_bauer_ha, "kosten_volk_ha": kosten_volk_ha, "erloes_ha": erloes_ha, "netto_gesamt": netto_gesamt}
-def berechne_rohrkolben_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_pro_ha, etab_art, folge, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lager_art, kaufkosten_gesamt):
+    return {
+        "kosten_bauer_ha": kosten_bauer_ha,
+        "kosten_volk_ha": kosten_volk_ha,
+        "erloes_ha": erloes_ha,
+        "netto_gesamt": netto_gesamt,
+    }
+
+
+def berechne_rohrkolben_kosten_und_erloes(
+    flaechen_groesse,
+    bisherige_ertraege_pro_ha,
+    etab_art,
+    folge,
+    transport_gewuenscht,
+    transport_bekannt,
+    transport_km,
+    lagerung_geplant,
+    lager_art,
+    kaufkosten_gesamt,
+):
     faktor = SEGGEN_ETAB_FAKTOR.get(etab_art, 0.92) if etab_art in SEGGEN_ETAB_FAKTOR else 1.0
     etab_kost = SEGGEN_ETAB_KOSTEN.get(etab_art, 320.0) if etab_art in SEGGEN_ETAB_KOSTEN else 320.0
     k_prod, e_basis, grp = ROHRKOLBEN_NUTZUNG_BASIS.get(folge, (890.00, 1320.00, "ballen"))
     t_basis = 0.0
     if transport_gewuenscht == "Ja":
         t_map = SEGGEN_TRANSPORT_MATRIZEN.get(grp, SEGGEN_TRANSPORT_MATRIZEN["ballen"])
-        t_basis = t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0) if transport_bekannt == "Ja" else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        t_basis = (
+            t_map.get(transport_km, (t_map[20.0] + t_map[30.0]) / 2.0)
+            if transport_bekannt == "Ja"
+            else ((t_map[20.0] + t_map[30.0]) / 2.0)
+        )
     l_basis = seggen_lager_kosten_basis(grp, lager_art) if lagerung_geplant == "Ja" else 0.0
     kauf_ann_ha = (kaufkosten_gesamt / 10.0) / flaechen_groesse if flaechen_groesse > 0 else 0.0
     kosten_bauer_ha = etab_kost + k_prod + (t_basis * faktor) + (l_basis * faktor) + kauf_ann_ha
     kosten_volk_ha = 850.0 + etab_kost + k_prod + (l_basis * faktor) + kauf_ann_ha
     erloes_ha = e_basis * faktor
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_ha) - kosten_bauer_ha) * flaechen_groesse
-    return {"kosten_bauer_ha": kosten_bauer_ha, "kosten_volk_ha": kosten_volk_ha, "erloes_ha": erloes_ha, "netto_gesamt": netto_gesamt}
-    with st.expander("🌲 Detail-Kalkulation Schwarzerle & Rohrkolben", expanded=False):
+    return {
+        "kosten_bauer_ha": kosten_bauer_ha,
+        "kosten_volk_ha": kosten_volk_ha,
+        "erloes_ha": erloes_ha,
+        "netto_gesamt": netto_gesamt,
+    }
+
+
+with st.expander("🌲 Detail-Kalkulation Schwarzerle & Rohrkolben", expanded=False):
     b18_kultur = st.selectbox("Kultur auswählen:", ["Schwarzerle", "Rohrkolben"], key="b18_kultur")
     b18_etab = st.radio("Etablierungsart:", ["Anpflanzung", "Saat", "Natürliche Sukzession"], horizontal=True, key="b18_etab")
     b18_folgen_opts = list(SCHWARZERLE_NUTZUNG_BASIS.keys()) if b18_kultur == "Schwarzerle" else list(ROHRKOLBEN_NUTZUNG_BASIS.keys())
     b18_folge = st.selectbox("Nutzungspfad:", b18_folgen_opts, key="b18_folge")
     b18_t_gew = st.radio("Transport einplanen?", ["Nein", "Ja"], horizontal=True, key="b18_t_gew")
     b18_t_bek = st.radio("Entfernung bekannt?", ["Ja", "Nein"], horizontal=True, key="b18_t_bek") if b18_t_gew == "Ja" else "Nein"
-    b18_t_km = st.selectbox("Entfernung (km):", [5.0, 10.0, 20.0, 30.0, 50.0], index=2, format_func=lambda x: f"{x:g} km", key="b18_t_km") if (b18_t_gew == "Ja" and b18_t_bek == "Ja") else 20.0
+    b18_t_km = (
+        st.selectbox(
+            "Entfernung (km):",
+            [5.0, 10.0, 20.0, 30.0, 50.0],
+            index=2,
+            format_func=lambda x: f"{x:g} km",
+            key="b18_t_km",
+        )
+        if (b18_t_gew == "Ja" and b18_t_bek == "Ja")
+        else 20.0
+    )
     b18_l_gew = st.radio("Lagerung einplanen?", ["Nein", "Ja"], horizontal=True, key="b18_l_gew")
     b18_grp = SCHWARZERLE_NUTZUNG_BASIS[b18_folge][2] if b18_kultur == "Schwarzerle" else ROHRKOLBEN_NUTZUNG_BASIS[b18_folge][2]
     b18_l_art = st.selectbox("Lagerart:", seggen_lager_optionen_fuer_gruppe(b18_grp), key="b18_l_art") if b18_l_gew == "Ja" else None
     b18_flaeche = st.session_state.get("moor_flaeche_val", 10.0)
     b18_ertrag = st.session_state.get("moor_ertrag_val", 800.0)
     b18_kauf = st.session_state.get("moor_kaufkosten_val", 0.0)
-    b18_res = berechne_schwarzerle_kosten_und_erloes(b18_flaeche, b18_ertrag, b18_etab, b18_folge, b18_t_gew, b18_t_bek, b18_t_km, b18_l_gew, b18_l_art, b18_kauf) if b18_kultur == "Schwarzerle" else berechne_rohrkolben_kosten_und_erloes(b18_flaeche, b18_ertrag, b18_etab, b18_folge, b18_t_gew, b18_t_bek, b18_t_km, b18_l_gew, b18_l_art, b18_kauf)
+    b18_res = (
+        berechne_schwarzerle_kosten_und_erloes(b18_flaeche, b18_ertrag, b18_etab, b18_folge, b18_t_gew, b18_t_bek, b18_t_km, b18_l_gew, b18_l_art, b18_kauf)
+        if b18_kultur == "Schwarzerle"
+        else berechne_rohrkolben_kosten_und_erloes(b18_flaeche, b18_ertrag, b18_etab, b18_folge, b18_t_gew, b18_t_bek, b18_t_km, b18_l_gew, b18_l_art, b18_kauf)
+    )
     c18_1, c18_2, c18_3 = st.columns(3)
     c18_1.metric("Kosten Bauer / Jahr", f"{b18_flaeche * b18_res['kosten_bauer_ha']:,.2f} €")
     c18_2.metric("Kosten Volkswirtschaft / Jahr", f"{b18_flaeche * b18_res['kosten_volk_ha']:,.2f} €")
     c18_3.metric("Netto-Ertrag / Jahr", f"{b18_res['netto_gesamt']:,.2f} €")
-    with st.expander("🔍 Filter & Sortierung für Kultur-Vergleichstabelle", expanded=False):
+
+with st.expander("🔍 Filter & Sortierung für Kultur-Vergleichstabelle", expanded=False):
     b19_flaeche = st.session_state.get("moor_flaeche_val", 10.0)
     b19_ertrag = st.session_state.get("moor_ertrag_val", 800.0)
     b19_kauf = st.session_state.get("moor_kaufkosten_val", 0.0)
@@ -924,7 +1722,23 @@ def berechne_rohrkolben_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_p
         n_map = SCHWARZERLE_NUTZUNG_BASIS if k_name == "Schwarzerle" else ROHRKOLBEN_NUTZUNG_BASIS
         for n_key in n_map.keys():
             d_tmp = f_obj(b19_flaeche, b19_ertrag, "Anpflanzung", n_key, "Nein", "Nein", 20.0, "Nein", None, b19_kauf)
-            b19_df = pd.concat([b19_df, pd.DataFrame([{"Kultur": f"{k_name} (Anpflanzung)", "Option": n_key, "Kosten_Bauer_EUR_a": round(b19_flaeche * d_tmp["kosten_bauer_ha"], 2), "Erloes_EUR_a": round(b19_flaeche * (b19_ertrag + d_tmp["erloes_ha"]), 2), "Netto_EUR_a": round(d_tmp["netto_gesamt"], 2)}])], ignore_index=True)
+            b19_df = pd.concat(
+                [
+                    b19_df,
+                    pd.DataFrame(
+                        [
+                            {
+                                "Kultur": f"{k_name} (Anpflanzung)",
+                                "Option": n_key,
+                                "Kosten_Bauer_EUR_a": round(b19_flaeche * d_tmp["kosten_bauer_ha"], 2),
+                                "Erloes_EUR_a": round(b19_flaeche * (b19_ertrag + d_tmp["erloes_ha"]), 2),
+                                "Netto_EUR_a": round(d_tmp["netto_gesamt"], 2),
+                            }
+                        ]
+                    ),
+                ],
+                ignore_index=True,
+            )
     b19_kulturen = ["Alle"] + sorted(b19_df["Kultur"].unique().tolist())
     b19_wahl_kultur = st.selectbox("Kultur filtern:", b19_kulturen, key="b19_filter_kultur")
     b19_sort_spalte = st.selectbox("Sortieren nach:", ["Netto_EUR_a", "Erloes_EUR_a", "Kosten_Bauer_EUR_a"], key="b19_sort_spalte")
@@ -932,8 +1746,13 @@ def berechne_rohrkolben_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_p
     b19_gefiltert = b19_df if b19_wahl_kultur == "Alle" else b19_df[b19_df["Kultur"] == b19_wahl_kultur]
     b19_gefiltert = b19_gefiltert.sort_values(by=b19_sort_spalte, ascending=b19_aufsteigend).reset_index(drop=True)
     st.dataframe(b19_gefiltert, use_container_width=True)
-    with st.expander("📈 Sensitivitäts- & Flächen-Check (1 bis 50 ha)", expanded=False):
-    b20_kultur = st.selectbox("Kultur für Flächenkurve:", ["Nasswiese (Heu)", "Seggen (Anpflanzung – Gepresste Ballen)", "Schilf (Dachreet / Baustoff)", "Rohrglanzgras (Bio- / Aktivkohle (Pyrolyse))"], key="b20_kultur")
+
+with st.expander("📈 Sensitivitäts- & Flächen-Check (1 bis 50 ha)", expanded=False):
+    b20_kultur = st.selectbox(
+        "Kultur für Flächenkurve:",
+        ["Nasswiese (Heu)", "Seggen (Anpflanzung – Gepresste Ballen)", "Schilf (Dachreet / Baustoff)", "Rohrglanzgras (Bio- / Aktivkohle (Pyrolyse))"],
+        key="b20_kultur",
+    )
     b20_ertrag = st.session_state.get("moor_ertrag_val", 800.0)
     b20_kauf = st.session_state.get("moor_kaufkosten_val", 0.0)
     b20_ha_werte = [1, 5, 10, 20, 30, 50]
@@ -944,7 +1763,7 @@ def berechne_rohrkolben_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_p
         elif b20_kultur == "Seggen (Anpflanzung – Gepresste Ballen)":
             val_n = berechne_seggen_kosten_und_erloes(float(h_val), b20_ertrag, "Anpflanzung", "Gepresste Ballen (Feldrand -> Verbrennung / Industrie)", "Nein", "Nein", 20.0, "Nein", None, b20_kauf)["netto_gesamt"]
         elif b20_kultur == "Schilf (Dachreet / Baustoff)":
-            val_n = berechne_schilf_kosten_und_erloes(float(h_val), b19_ertrag if "b19_ertrag" in locals() else b20_ertrag, "Dachreet / Baustoff", "Nein", "Nein", 20.0, "Nein", None, b20_kauf)["netto_gesamt"]
+            val_n = berechne_schilf_kosten_und_erloes(float(h_val), b20_ertrag, "Dachreet / Baustoff", "Nein", "Nein", 20.0, "Nein", None, b20_kauf)["netto_gesamt"]
         else:
             val_n = berechne_rohrglanzgras_kosten_und_erloes(float(h_val), b20_ertrag, "Bio- / Aktivkohle (Pyrolyse)", "Nein", "Nein", 20.0, "Nein", None, b20_kauf)["netto_gesamt"]
         b20_netto_kurve.append(round(val_n, 2))
@@ -952,6 +1771,7 @@ def berechne_rohrkolben_kosten_und_erloes(flaechen_groesse, bisherige_ertraege_p
     fig_b20.add_trace(go.Scatter(x=b20_ha_werte, y=b20_netto_kurve, mode="lines+markers", name="Netto-Ertrag (€/Jahr)"))
     fig_b20.update_layout(title=f"Netto-Ertrag nach Fläche: {b20_kultur}", xaxis_title="Fläche (ha)", yaxis_title="Netto-Ertrag (€/Jahr)", template="plotly_white")
     st.plotly_chart(fig_b20, use_container_width=True)
+
 TORFMOOS_20J_VS_DIREKT = {
     "Verbands- & Hygieneartikel": {
         "Abgetrocknetes Moor": {"20j": (3482.75, 9000.00), "direkt": (12032.75, 9000.00)},
@@ -972,6 +1792,8 @@ TORFMOOS_20J_VS_DIREKT = {
         "Vorbehandelte Sphagnum-Matten": {"20j": (2002.00, 4860.00), "direkt": (16252.00, 4860.00)},
     },
 }
+
+
 def berechne_torfmoos_modus(flaechen_groesse, bisherige_ertraege_pro_ha, standort, verwertung, modus, mit_sonnentau, kaufkosten_gesamt):
     st_info = TORFMOOS_STANDORTE.get(standort, TORFMOOS_STANDORTE["Abgetrocknetes Moor"])
     if verwertung in TORFMOOS_20J_VS_DIREKT:
@@ -993,10 +1815,21 @@ def berechne_torfmoos_modus(flaechen_groesse, bisherige_ertraege_pro_ha, standor
     kosten_bauer_ha = kosten_basis + kauf_ann_ha
     kosten_volk_ha = 850.0 + kosten_basis + kauf_ann_ha
     netto_gesamt = ((bisherige_ertraege_pro_ha + erloes_basis) - kosten_bauer_ha) * flaechen_groesse
-    return {"kosten_bauer_ha": kosten_bauer_ha, "kosten_volk_ha": kosten_volk_ha, "erloes_ha": erloes_basis, "netto_gesamt": netto_gesamt}
+    return {
+        "kosten_bauer_ha": kosten_bauer_ha,
+        "kosten_volk_ha": kosten_volk_ha,
+        "erloes_ha": erloes_basis,
+        "netto_gesamt": netto_gesamt,
+    }
+
+
 with st.expander("🌿 Torfmoos-Kalkulation (20-Jahres-Verteilung vs. Direkt)", expanded=False):
     b22_standort = st.selectbox("Untergrund / System (Torfmoos):", list(TORFMOOS_STANDORTE.keys()), key="b22_standort")
-    b22_verwertung = st.selectbox("Verwertung (Torfmoos):", ["Kultursubstrate herstellen (Weißtorf)", "Kultursubstrate herstellen (Orchideenzucht)", "Saatgut ernten", "Verbands- & Hygieneartikel", "Absorptionsmittel & Wasserfilter", "Gartenbau-Substrat"], key="b22_verwertung")
+    b22_verwertung = st.selectbox(
+        "Verwertung (Torfmoos):",
+        ["Kultursubstrate herstellen (Weißtorf)", "Kultursubstrate herstellen (Orchideenzucht)", "Saatgut ernten", "Verbands- & Hygieneartikel", "Absorptionsmittel & Wasserfilter", "Gartenbau-Substrat"],
+        key="b22_verwertung",
+    )
     b22_modus = st.radio("Kostenansatz:", ["20-Jahres-Verteilung", "Direkt (ohne 20-Jahres-Verteilung)"], horizontal=True, key="b22_modus")
     b22_sonnentau = st.radio("Sonnentau (Co-Kultur) einbeziehen?", ["Nein", "Ja"], horizontal=True, key="b22_sonnentau")
     b22_flaeche = st.session_state.get("moor_flaeche_val", 10.0)
@@ -1007,7 +1840,9 @@ with st.expander("🌿 Torfmoos-Kalkulation (20-Jahres-Verteilung vs. Direkt)", 
     c22_1.metric("Kosten Bauer / Jahr", f"{b22_flaeche * b22_res['kosten_bauer_ha']:,.2f} €")
     c22_2.metric("Kosten Volkswirtschaft / Jahr", f"{b22_flaeche * b22_res['kosten_volk_ha']:,.2f} €")
     c22_3.metric("Netto-Ertrag / Jahr", f"{b22_res['netto_gesamt']:,.2f} €")
-    def erstelle_gesamt_szenario_df(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland):
+
+
+def erstelle_gesamt_szenario_df(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland):
     zeilen = []
     for pv_sub in ["Ohne Zusatzkultur", "Nasswiese", "Torfmoos", "Tierhaltung"]:
         if pv_sub == "Torfmoos":
@@ -1029,9 +1864,20 @@ with st.expander("🌿 Torfmoos-Kalkulation (20-Jahres-Verteilung vs. Direkt)", 
             kb = flaechen_groesse * 33000.0 + (kaufkosten_gesamt / 10.0)
             kv = flaechen_groesse * 33850.0 + (kaufkosten_gesamt / 10.0)
             erl = flaechen_groesse * (bisherige_ertraege_pro_ha + 2.50)
-        zeilen.append({"Szenario": f"Paludi-PV ({pv_sub})", "Strom_MWh_a": round(flaechen_groesse * PV_STROM_MWH_HA.get(bundesland, 450.0), 1), "Kosten_Bauer_EUR_a": round(kb, 2), "Kosten_Volk_EUR_a": round(kv, 2), "Erloes_EUR_a": round(erl, 2), "Netto_EUR_a": round(erl - kb, 2)})
+        zeilen.append(
+            {
+                "Szenario": f"Paludi-PV ({pv_sub})",
+                "Strom_MWh_a": round(flaechen_groesse * PV_STROM_MWH_HA.get(bundesland, 450.0), 1),
+                "Kosten_Bauer_EUR_a": round(kb, 2),
+                "Kosten_Volk_EUR_a": round(kv, 2),
+                "Erloes_EUR_a": round(erl, 2),
+                "Netto_EUR_a": round(erl - kb, 2),
+            }
+        )
     return pd.DataFrame(zeilen)
-            with st.expander("☀️ Paludi-PV Szenario-Matrix (inkl. Stromerzeugung nach Bundesland)", expanded=False):
+
+
+with st.expander("☀️ Paludi-PV Szenario-Matrix (inkl. Stromerzeugung nach Bundesland)", expanded=False):
     b24_df = erstelle_gesamt_szenario_df(
         st.session_state.get("moor_flaeche_val", 10.0),
         st.session_state.get("moor_ertrag_val", 800.0),
@@ -1039,19 +1885,25 @@ with st.expander("🌿 Torfmoos-Kalkulation (20-Jahres-Verteilung vs. Direkt)", 
         st.session_state.get("moor_bundesland_val", "Schleswig-Holstein"),
     )
     st.dataframe(b24_df, use_container_width=True)
+
+
 def erstelle_gesamtexport_df(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland):
     df_k = erstelle_vergleichstabelle_kulturen(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt).copy()
     df_k.insert(0, "Bereich", "Paludikultur")
     df_pv = erstelle_gesamt_szenario_df(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland).copy()
-    df_pv_norm = pd.DataFrame({
-        "Bereich": "Paludi-PV",
-        "Kultur": df_pv["Szenario"],
-        "Option": df_pv["Strom_MWh_a"].astype(str) + " MWh/a",
-        "Kosten_Bauer_EUR_a": df_pv["Kosten_Bauer_EUR_a"],
-        "Erloes_EUR_a": df_pv["Erloes_EUR_a"],
-        "Netto_EUR_a": df_pv["Netto_EUR_a"],
-    })
+    df_pv_norm = pd.DataFrame(
+        {
+            "Bereich": "Paludi-PV",
+            "Kultur": df_pv["Szenario"],
+            "Option": df_pv["Strom_MWh_a"].astype(str) + " MWh/a",
+            "Kosten_Bauer_EUR_a": df_pv["Kosten_Bauer_EUR_a"],
+            "Erloes_EUR_a": df_pv["Erloes_EUR_a"],
+            "Netto_EUR_a": df_pv["Netto_EUR_a"],
+        }
+    )
     return pd.concat([df_k, df_pv_norm], ignore_index=True)
+
+
 with st.expander("💾 Gesamtexport aller Szenarien & Kulturen (CSV)", expanded=False):
     b26_flaeche = st.session_state.get("moor_flaeche_val", 10.0)
     b26_ertrag = st.session_state.get("moor_ertrag_val", 800.0)
@@ -1066,10 +1918,14 @@ with st.expander("💾 Gesamtexport aller Szenarien & Kulturen (CSV)", expanded=
         mime="text/csv",
         key="b26_gesamt_csv_download",
     )
+
+
 def berechne_co2_kosten_kennzahlen(kosten_bauer_jahr, kosten_volk_jahr, co2_minderung_moor):
     k_t_bauer = (kosten_bauer_jahr / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0
     k_t_volk = (kosten_volk_jahr / co2_minderung_moor) if co2_minderung_moor > 0 else 0.0
     return {"kosten_pro_t_bauer": round(k_t_bauer, 2), "kosten_pro_t_volk": round(k_t_volk, 2)}
+
+
 with st.expander("🧮 CO₂-Abscheidungskosten pro Tonne (Schnellrechner)", expanded=False):
     b28_flaeche = st.session_state.get("moor_flaeche_val", 10.0)
     b28_moortyp = st.session_state.get("moor_typ_val", "Hochmoor")
@@ -1083,17 +1939,22 @@ with st.expander("🧮 CO₂-Abscheidungskosten pro Tonne (Schnellrechner)", exp
     c28_1.metric("CO₂-Minderung / Jahr", f"{b28_co2_t:,.1f} t CO₂")
     c28_2.metric("Kosten / t CO₂ (Bauer)", f"{b28_kz['kosten_pro_t_bauer']:,.2f} € / t")
     c28_3.metric("Kosten / t CO₂ (Volkswirtschaft)", f"{b28_kz['kosten_pro_t_volk']:,.2f} € / t")
+
 if "b29_kb_active" not in st.session_state:
     st.session_state.b29_kb_active = None
 if "b29_kv_active" not in st.session_state:
     st.session_state.b29_kv_active = None
 if "b29_netto_active" not in st.session_state:
     st.session_state.b29_netto_active = None
+
+
 def b29_werte_uebernehmen(kb_val, kv_val, netto_val, quelle_label):
     st.session_state.b29_kb_active = float(kb_val)
     st.session_state.b29_kv_active = float(kv_val)
     st.session_state.b29_netto_active = float(netto_val)
     st.session_state["b29_quelle"] = quelle_label
+
+
 with st.expander("🔗 Aktive Detailwerte in den Session-State übernehmen", expanded=False):
     b29_flaeche = st.session_state.get("moor_flaeche_val", 10.0)
     b29_ertrag = st.session_state.get("moor_ertrag_val", 800.0)
@@ -1101,17 +1962,55 @@ with st.expander("🔗 Aktive Detailwerte in den Session-State übernehmen", exp
     b29_bew = st.session_state.get("moor_bewirtschaftung_val", "Nasswiese")
     if st.button("Aktuelle Auswahl aus Schritt 3 als aktive Werte sichern", key="b29_btn_sync"):
         if b29_bew == "Seggen":
-            d29 = berechne_seggen_kosten_und_erloes(b29_flaeche, b29_ertrag, st.session_state.get("moor_etablierung_val", "Natürliche Sukzession"), st.session_state.get("moor_folge_val") or "Gepresste Ballen (Feldrand -> Verbrennung / Industrie)", st.session_state.get("moor_transport_gewuenscht_val", "Nein"), st.session_state.get("moor_transport_bekannt_val", "Nein"), st.session_state.get("moor_transport_km_val", 20.0), st.session_state.get("moor_lagerung_geplant_val", "Nein"), st.session_state.get("moor_lagerung_art_val"), b29_kauf)
+            d29 = berechne_seggen_kosten_und_erloes(
+                b29_flaeche,
+                b29_ertrag,
+                st.session_state.get("moor_etablierung_val", "Natürliche Sukzession"),
+                st.session_state.get("moor_folge_val") or "Gepresste Ballen (Feldrand -> Verbrennung / Industrie)",
+                st.session_state.get("moor_transport_gewuenscht_val", "Nein"),
+                st.session_state.get("moor_transport_bekannt_val", "Nein"),
+                st.session_state.get("moor_transport_km_val", 20.0),
+                st.session_state.get("moor_lagerung_geplant_val", "Nein"),
+                st.session_state.get("moor_lagerung_art_val"),
+                b29_kauf,
+            )
             b29_werte_uebernehmen(b29_flaeche * d29["kosten_bauer_ha"], b29_flaeche * d29["kosten_volk_ha"], d29["netto_gesamt"], "Seggen")
         elif b29_bew == "Torfmoos":
-            d29 = berechne_torfmoos_kosten_und_erloes(b29_flaeche, b29_ertrag, st.session_state.get("moor_torfmoos_standort_val", "Abgetrocknetes Moor"), st.session_state.get("moor_verwertung_val") or "Kultursubstrate herstellen (Weißtorf)", st.session_state.get("moor_torfmoos_sonnentau_val", "Nein"), st.session_state.get("moor_transport_gewuenscht_val", "Nein"), st.session_state.get("moor_transport_bekannt_val", "Nein"), st.session_state.get("moor_transport_km_val", 20.0), st.session_state.get("moor_lagerung_geplant_val", "Nein"), st.session_state.get("moor_lagerung_art_val"), b29_kauf)
+            d29 = berechne_torfmoos_kosten_und_erloes(
+                b29_flaeche,
+                b29_ertrag,
+                st.session_state.get("moor_torfmoos_standort_val", "Abgetrocknetes Moor"),
+                st.session_state.get("moor_verwertung_val") or "Kultursubstrate herstellen (Weißtorf)",
+                st.session_state.get("moor_torfmoos_sonnentau_val", "Nein"),
+                st.session_state.get("moor_transport_gewuenscht_val", "Nein"),
+                st.session_state.get("moor_transport_bekannt_val", "Nein"),
+                st.session_state.get("moor_transport_km_val", 20.0),
+                st.session_state.get("moor_lagerung_geplant_val", "Nein"),
+                st.session_state.get("moor_lagerung_art_val"),
+                b29_kauf,
+            )
             b29_werte_uebernehmen(b29_flaeche * d29["kosten_bauer_ha"], b29_flaeche * d29["kosten_volk_ha"], d29["netto_gesamt"], "Torfmoos")
         else:
-            d29 = berechne_nasswiese_biomasse_kosten_und_erloes(b29_flaeche, b29_ertrag, st.session_state.get("moor_verwertung_val") or "Landwirtschaftliche Nutzung", st.session_state.get("moor_folge_val") or "Heu", st.session_state.get("moor_unter_folge_val"), st.session_state.get("moor_transport_gewuenscht_val", "Nein"), st.session_state.get("moor_transport_bekannt_val", "Nein"), st.session_state.get("moor_transport_km_val", 20.0), st.session_state.get("moor_lagerung_geplant_val", "Nein"), st.session_state.get("moor_lagerung_art_val"), b29_kauf)
+            d29 = berechne_nasswiese_biomasse_kosten_und_erloes(
+                b29_flaeche,
+                b29_ertrag,
+                st.session_state.get("moor_verwertung_val") or "Landwirtschaftliche Nutzung",
+                st.session_state.get("moor_folge_val") or "Heu",
+                st.session_state.get("moor_unter_folge_val"),
+                st.session_state.get("moor_transport_gewuenscht_val", "Nein"),
+                st.session_state.get("moor_transport_bekannt_val", "Nein"),
+                st.session_state.get("moor_transport_km_val", 20.0),
+                st.session_state.get("moor_lagerung_geplant_val", "Nein"),
+                st.session_state.get("moor_lagerung_art_val"),
+                b29_kauf,
+            )
             b29_werte_uebernehmen(b29_flaeche * d29["kosten_bauer_ha"], b29_flaeche * d29["kosten_volk_ha"], d29["netto_gesamt"], "Nasswiese")
     if st.session_state.b29_netto_active is not None:
-        st.info(f"Gesichert ({st.session_state.get('b29_quelle', '')}): Bauer {st.session_state.b29_kb_active:,.2f} € | Volk {st.session_state.b29_kv_active:,.2f} € | Netto {st.session_state.b29_netto_active:,.2f} €")
-        with st.expander("📌 Gesicherte Detailwerte & Vergleich mit BECCS", expanded=False):
+        st.info(
+            f"Gesichert ({st.session_state.get('b29_quelle', '')}): Bauer {st.session_state.b29_kb_active:,.2f} € | Volk {st.session_state.b29_kv_active:,.2f} € | Netto {st.session_state.b29_netto_active:,.2f} €"
+        )
+
+with st.expander("📌 Gesicherte Detailwerte & Vergleich mit BECCS", expanded=False):
     b30_kb = st.session_state.get("b29_kb_active")
     b30_kv = st.session_state.get("b29_kv_active")
     b30_netto = st.session_state.get("b29_netto_active")
@@ -1128,12 +2027,16 @@ with st.expander("🔗 Aktive Detailwerte in den Session-State übernehmen", exp
         st.plotly_chart(fig30, use_container_width=True)
     else:
         st.caption("Noch keine Detailwerte über Block 29 gesichert.")
+
+
 def berechne_amortisation_jahre(investition_gesamt, jaehrlicher_netto_ertrag):
     if jaehrlicher_netto_ertrag is None or jaehrlicher_netto_ertrag <= 0:
         return None
     if investition_gesamt is None or investition_gesamt <= 0:
         return 0.0
     return round(investition_gesamt / jaehrlicher_netto_ertrag, 2)
+
+
 with st.expander("⏳ Grobe Amortisations- & Break-even-Abschätzung", expanded=False):
     b32_inv = st.number_input("Angesetzte Anfangs- / Kaufkosten (€):", min_value=0.0, value=float(st.session_state.get("moor_kaufkosten_val", 0.0)), step=1000.0, key="b32_inv")
     b32_netto_default = float(st.session_state.get("b29_netto_active") or 0.0)
@@ -1143,7 +2046,8 @@ with st.expander("⏳ Grobe Amortisations- & Break-even-Abschätzung", expanded=
         st.warning("Bei negativem oder null liegendem jährlichem Netto-Ertrag ergibt sich keine positive Amortisationsdauer.")
     else:
         st.success(f"Rechnerische Amortisationsdauer: **{b32_jahre:,.2f} Jahre**")
-        if st.session_state.get("b29_netto_active") is not None and st.session_state.get("moor_step", 0) == 2:
+
+if st.session_state.get("b29_netto_active") is not None and st.session_state.get("moor_step", 0) == 2:
     st.markdown("---")
     st.subheader("🔄 Live-Übernahme der gesicherten Detailwerte")
     b33_kb = float(st.session_state.get("b29_kb_active", 0.0))
@@ -1165,30 +2069,46 @@ with st.expander("⏳ Grobe Amortisations- & Break-even-Abschätzung", expanded=
         st.metric(label=f"Netto-Ertrag / Jahr ({b33_quelle})", value=f"{b33_netto:,.2f} €")
         st.metric(label="Kosten / t CO₂ (Volkswirtschaft – aktiv)", value=f"{b33_kt_volk:,.2f} € / t CO₂")
         st.metric(label="10-Jahres-Nettoertrag (aktiv)", value=f"{b33_netto * 10.0:,.2f} €")
-def erstelle_vergleichstabelle_mit_beccs(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland, beccs_kosten_firma_a, beccs_kosten_volk_a, beccs_netto_a):
+
+
+def erstelle_vergleichstabelle_mit_beccs(
+    flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland, beccs_kosten_firma_a, beccs_kosten_volk_a, beccs_netto_a
+):
     df_basis = erstelle_gesamtexport_df(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland).copy()
-    zeile_beccs = pd.DataFrame([{
-        "Bereich": "BECCS",
-        "Kultur": "BECCS-Anlage",
-        "Option": "Aktuelle Tab-2-Parameter",
-        "Kosten_Bauer_EUR_a": round(float(beccs_kosten_firma_a), 2),
-        "Erloes_EUR_a": round(float(beccs_kosten_firma_a + beccs_netto_a), 2),
-        "Netto_EUR_a": round(float(beccs_netto_a), 2),
-    }])
+    zeile_beccs = pd.DataFrame(
+        [
+            {
+                "Bereich": "BECCS",
+                "Kultur": "BECCS-Anlage",
+                "Option": "Aktuelle Tab-2-Parameter",
+                "Kosten_Bauer_EUR_a": round(float(beccs_kosten_firma_a), 2),
+                "Erloes_EUR_a": round(float(beccs_kosten_firma_a + beccs_netto_a), 2),
+                "Netto_EUR_a": round(float(beccs_netto_a), 2),
+            }
+        ]
+    )
     df_komplett = pd.concat([df_basis, zeile_beccs], ignore_index=True)
     df_komplett["Kosten_Volk_EUR_a"] = df_komplett.apply(
         lambda r: round(float(beccs_kosten_volk_a), 2) if r["Bereich"] == "BECCS" else round(float(r["Kosten_Bauer_EUR_a"]) + float(flaechen_groesse) * 850.0, 2),
-        axis=1
+        axis=1,
     )
     return df_komplett
-        with st.expander("⚖️ Gesamtvergleich: Moor-Optionen vs. BECCS (inkl. Volkswirtschaft)", expanded=False):
+
+
+with st.expander("⚖️ Gesamtvergleich: Moor-Optionen vs. BECCS (inkl. Volkswirtschaft)", expanded=False):
     b35_flaeche = float(st.session_state.get("moor_flaeche_val", 10.0))
     b35_ertrag = float(st.session_state.get("moor_ertrag_val", 800.0))
     b35_kauf = float(st.session_state.get("moor_kaufkosten_val", 0.0))
     b35_land = st.session_state.get("moor_bundesland_val", "Schleswig-Holstein")
-    b35_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0)
-    b35_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0)
-    b35_bio_f = {"Forstrestholz / Altholz": 15.0, "Landwirtschaftliche Reststoffe (Stroh)": 20.0, "Spezielle Energiepflanzen (Miscanthus)": 40.0}.get(st.session_state.get("beccs_art", "Forstrestholz / Altholz"), 15.0)
+    b35_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(
+        st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0
+    )
+    b35_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(
+        st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0
+    )
+    b35_bio_f = {"Forstrestholz / Altholz": 15.0, "Landwirtschaftliche Reststoffe (Stroh)": 20.0, "Spezielle Energiepflanzen (Miscanthus)": 40.0}.get(
+        st.session_state.get("beccs_art", "Forstrestholz / Altholz"), 15.0
+    )
     b35_bau = float(st.session_state.get("beccs_flaeche", 2500.0))
     b35_menge = float(st.session_state.get("beccs_biomasse", 5000.0))
     b35_grad = float(st.session_state.get("beccs_grad", 90))
@@ -1208,14 +2128,17 @@ def erstelle_vergleichstabelle_mit_beccs(flaechen_groesse, bisherige_ertraege_pr
         mime="text/csv",
         key="b35_csv_download",
     )
+
 with st.expander("🧭 Checkliste & Abschluss-Hinweise für das Bewertungsmodell", expanded=False):
     st.markdown(
         """
-        * **Vollständigkeit der Kulturen:** Nasswiese, Tierhaltung (inkl. Wildgatter), Seggen, Torfmoos (inkl. Sonnentau und 20-Jahres-/Direkt-Ansatz), Paludi-PV, Schilf, Rohrglanzgras, Schwarzerle und Rohrkolben sind in eigenen Rechenmodellen bzw. Expandern abgebildet.
-        * **Logistik-Regeln:** Unbekannte Transportentfernungen nutzen den Mittelwert aus 20 km und 30 km; nicht witterungsbeständige Lageroptionen werden ausgeblendet.
-        * **Transparenz:** Alle Tabellen- und Zusatzrechnungen können über CSV-Exporte für die weitere Auswertung in Excel oder die wissenschaftliche Dokumentation gesichert werden.
+- **Vollständigkeit der Kulturen:** Nasswiese, Tierhaltung (inkl. Wildgatter), Seggen, Torfmoos (inkl. Sonnentau und 20-Jahres-/Direkt-Ansatz), Paludi-PV, Schilf, Rohrglanzgras, Schwarzerle und Rohrkolben sind in eigenen Rechenmodellen bzw. Expandern abgebildet.
+- **Logistik-Regeln:** Unbekannte Transportentfernungen nutzen den Mittelwert aus 20 km und 30 km; nicht witterungsbeständige Lageroptionen werden ausgeblendet.
+- **Transparenz:** Alle Tabellen- und Zusatzrechnungen können über CSV-Exporte für die weitere Auswertung in Excel oder die wissenschaftliche Dokumentation gesichert werden.
         """
     )
+
+
 def berechne_10_jahres_reihen(netto_moor_a, kosten_volk_moor_a, kosten_firma_beccs_a, kosten_volk_beccs_a, jahre_anzahl=10):
     jahre = list(range(1, jahre_anzahl + 1))
     return {
@@ -1225,11 +2148,12 @@ def berechne_10_jahres_reihen(netto_moor_a, kosten_volk_moor_a, kosten_firma_bec
         "beccs_firma_kum": [round(float(kosten_firma_beccs_a) * j, 2) for j in jahre],
         "beccs_volk_kum": [round(float(kosten_volk_beccs_a) * j, 2) for j in jahre],
     }
+
+
 with st.expander("📈 Erweiterter 10-Jahres-Vergleich (inkl. gesicherter Detailwerte)", expanded=False):
     b38_flaeche = float(st.session_state.get("moor_flaeche_val", 10.0))
     b38_ertrag = float(st.session_state.get("moor_ertrag_val", 800.0))
     b38_kauf = float(st.session_state.get("moor_kaufkosten_val", 0.0))
-    b38_land = st.session_state.get("moor_bundesland_val", "Schleswig-Holstein")
     b38_use_active = st.session_state.get("b29_netto_active") is not None
     if b38_use_active:
         b38_moor_netto = float(st.session_state.get("b29_netto_active", 0.0))
@@ -1240,9 +2164,15 @@ with st.expander("📈 Erweiterter 10-Jahres-Vergleich (inkl. gesicherter Detail
         b38_moor_netto = float(b38_nw["netto_gesamt"])
         b38_moor_volk = float(b38_flaeche * b38_nw["kosten_volk_ha"])
         b38_quelle_txt = "Standard (Nasswiese – Heu)"
-    b38_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0)
-    b38_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0)
-    b38_bio_f = {"Forstrestholz / Altholz": 15.0, "Landwirtschaftliche Reststoffe (Stroh)": 20.0, "Spezielle Energiepflanzen (Miscanthus)": 40.0}.get(st.session_state.get("beccs_art", "Forstrestholz / Altholz"), 15.0)
+    b38_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(
+        st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0
+    )
+    b38_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(
+        st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0
+    )
+    b38_bio_f = {"Forstrestholz / Altholz": 15.0, "Landwirtschaftliche Reststoffe (Stroh)": 20.0, "Spezielle Energiepflanzen (Miscanthus)": 40.0}.get(
+        st.session_state.get("beccs_art", "Forstrestholz / Altholz"), 15.0
+    )
     b38_bau = float(st.session_state.get("beccs_flaeche", 2500.0))
     b38_menge = float(st.session_state.get("beccs_biomasse", 5000.0))
     b38_grad = float(st.session_state.get("beccs_grad", 90))
@@ -1257,10 +2187,25 @@ with st.expander("📈 Erweiterter 10-Jahres-Vergleich (inkl. gesicherter Detail
     fig38.add_trace(go.Scatter(x=b38_reihen["jahre"], y=b38_reihen["beccs_volk_kum"], mode="lines", name="BECCS Kosten Volkswirtschaft kum.", line=dict(color="blue", dash="solid")))
     fig38.update_layout(title="Kumulierter 10-Jahres-Vergleich (Moor vs. BECCS)", xaxis_title="Jahre", yaxis_title="Euro (€)", template="plotly_white")
     st.plotly_chart(fig38, use_container_width=True)
-    st.dataframe(pd.DataFrame({"Jahr": b38_reihen["jahre"], "Moor_Netto_kum_EUR": b38_reihen["moor_netto_kum"], "Moor_Volk_Kosten_kum_EUR": b38_reihen["moor_volk_kum"], "BECCS_Firma_Kosten_kum_EUR": b38_reihen["beccs_firma_kum"], "BECCS_Volk_Kosten_kum_EUR": b38_reihen["beccs_volk_kum"]}), use_container_width=True)
+    st.dataframe(
+        pd.DataFrame(
+            {
+                "Jahr": b38_reihen["jahre"],
+                "Moor_Netto_kum_EUR": b38_reihen["moor_netto_kum"],
+                "Moor_Volk_Kosten_kum_EUR": b38_reihen["moor_volk_kum"],
+                "BECCS_Firma_Kosten_kum_EUR": b38_reihen["beccs_firma_kum"],
+                "BECCS_Volk_Kosten_kum_EUR": b38_reihen["beccs_volk_kum"],
+            }
+        ),
+        use_container_width=True,
+    )
+
+
 def erstelle_top_optionen_ranking(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland, top_n=5):
     df_all = erstelle_gesamtexport_df(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland).copy()
     return df_all.sort_values(by="Netto_EUR_a", ascending=False).head(top_n).reset_index(drop=True)
+
+
 with st.expander("🏅 Top-5 Optionen nach jährlichem Netto-Ertrag", expanded=False):
     b40_df = erstelle_top_optionen_ranking(
         float(st.session_state.get("moor_flaeche_val", 10.0)),
@@ -1270,6 +2215,7 @@ with st.expander("🏅 Top-5 Optionen nach jährlichem Netto-Ertrag", expanded=F
         top_n=5,
     )
     st.dataframe(b40_df, use_container_width=True)
+
 KULTUR_CO2_FAKTOREN_T_HA = {
     "Nasswiese": 24.0,
     "Tierhaltung": 22.0,
@@ -1281,13 +2227,20 @@ KULTUR_CO2_FAKTOREN_T_HA = {
     "Schwarzerle": 26.5,
     "Rohrkolben": 27.5,
 }
+
+
 def berechne_kultur_co2_und_vermeidungskosten(kultur_name, flaechen_groesse, moor_typ, vorher_nutzung, kosten_bauer_a, kosten_volk_a):
-    basis_co2 = KULTUR_CO2_FAKTOREN_T_HA.get(kultur_name, {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 22.0}.get(moor_typ, 24.0))
-    vorher_mult = 1.15 if vorher_nutzung == "Ackerland" else 1.0
-    co2_gesamt_t = max(0.0, float(flaechen_groesse) * float(basis_co2) * float(vorher_mult))
-    vk_bauer_t = (float(kosten_bauer_a) / co2_gesamt_t) if co2_gesamt_t > 0 else 0.0
-    vk_volk_t = (float(kosten_volk_a) / co2_gesamt_t) if co2_gesamt_t > 0 else 0.0
-    return {"co2_t_a": round(co2_gesamt_t, 2), "vermeidung_bauer_eur_t": round(vk_bauer_t, 2), "vermeidung_volk_eur_t": round(vk_volk_t, 2)}
+    basis_co2 = KULTUR_CO2_FAKTOREN_T_HA.get(kultur_name, {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 22
+vorher_mult = 1.15 if vorher_nutzung == "Ackerland" else 1.0
+co2_gesamt_t = max(0.0, float(flaechen_groesse) * float(basis_co2) * float(vorher_mult))
+vk_bauer_t = (float(kosten_bauer_a) / co2_gesamt_t) if co2_gesamt_t > 0 else 0.0
+vk_volk_t = (float(kosten_volk_a) / co2_gesamt_t) if co2_gesamt_t > 0 else 0.0
+return {
+    "co2_t_a": round(co2_gesamt_t, 2),
+    "vermeidung_bauer_eur_t": round(vk_bauer_t, 2),
+    "vermeidung_volk_eur_t": round(vk_volk_t, 2),
+}
+
 with st.expander("🌍 CO₂-Minderung & Vermeidungskosten pro Kultur (Detail-Matrix)", expanded=False):
     b42_flaeche = float(st.session_state.get("moor_flaeche_val", 10.0))
     b42_ertrag = float(st.session_state.get("moor_ertrag_val", 800.0))
@@ -1328,6 +2281,8 @@ with st.expander("🌍 CO₂-Minderung & Vermeidungskosten pro Kultur (Detail-Ma
         mime="text/csv",
         key="b42_co2_csv_download",
     )
+
+
 def berechne_sensitivitaet_co2_preis(beccs_biomasse_t, beccs_abscheide_grad_pct, beccs_kosten_firma_a, preise_liste=(50.0, 80.0, 120.0, 160.0, 200.0)):
     co2_t = float(beccs_biomasse_t) * 1.2 * (float(beccs_abscheide_grad_pct) / 100.0)
     ergebnisse = []
@@ -1342,6 +2297,8 @@ def berechne_sensitivitaet_co2_preis(beccs_biomasse_t, beccs_abscheide_grad_pct,
             "BECCS_Netto_EUR_a": round(netto, 2),
         })
     return pd.DataFrame(ergebnisse)
+
+
 with st.expander("💶 BECCS-Sensitivität nach CO₂-Zertifikatspreis (50 – 200 €/t)", expanded=False):
     b44_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0)
     b44_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0)
@@ -1357,6 +2314,8 @@ with st.expander("💶 BECCS-Sensitivität nach CO₂-Zertifikatspreis (50 – 2
     fig44.add_trace(go.Bar(x=b44_df["CO2_Preis_EUR_t"].astype(str) + " €/t", y=b44_df["BECCS_Netto_EUR_a"], name="BECCS Netto-Ertrag (€/a)"))
     fig44.update_layout(title="BECCS Netto-Ertrag bei verschiedenen CO₂-Preisen", xaxis_title="CO₂-Zertifikatspreis", yaxis_title="Netto-Ertrag (€/Jahr)", template="plotly_white")
     st.plotly_chart(fig44, use_container_width=True)
+
+
 def erstelle_kriterien_bewertung_df(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland, gewichtung_netto=0.5, gewichtung_co2=0.3, gewichtung_skalierbarkeit=0.2):
     df_c = erstelle_gesamtexport_df(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland).copy()
     if df_c.empty:
@@ -1380,6 +2339,8 @@ def erstelle_kriterien_bewertung_df(flaechen_groesse, bisherige_ertraege_pro_ha,
         scores.append(total_score)
     df_c["Score_0_bis_100"] = scores
     return df_c.sort_values(by="Score_0_bis_100", ascending=False).reset_index(drop=True)
+
+
 with st.expander("🎯 Gewichtete Multikriterien-Bewertung (Netto, CO₂ & Skalierbarkeit)", expanded=False):
     c46_1, c46_2, c46_3 = st.columns(3)
     w46_netto = c46_1.slider("Gewicht Netto-Ertrag", min_value=0.0, max_value=1.0, value=0.5, step=0.05, key="b46_w_netto")
@@ -1395,6 +2356,8 @@ with st.expander("🎯 Gewichtete Multikriterien-Bewertung (Netto, CO₂ & Skali
         w46_skal,
     )
     st.dataframe(b46_df, use_container_width=True)
+
+
 def erstelle_top_kriterien_vergleich(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland, gewichtung_netto=0.5, gewichtung_co2=0.3, gewichtung_skalierbarkeit=0.2, top_n=10):
     df_full = erstelle_kriterien_bewertung_df(
         flaechen_groesse=flaechen_groesse,
@@ -1408,6 +2371,8 @@ def erstelle_top_kriterien_vergleich(flaechen_groesse, bisherige_ertraege_pro_ha
     if df_full.empty:
         return df_full
     return df_full.head(int(top_n)).reset_index(drop=True)
+
+
 def berechne_foerder_und_zertifikate_szenario(co2_minderung_t_a, flaechen_groesse, zertifikats_preis_eur_t=120.0, foerder_satz_eur_ha_a=500.0):
     co2_erloes_a = max(0.0, float(co2_minderung_t_a)) * float(zertifikats_preis_eur_t)
     foerder_erloes_a = max(0.0, float(flaechen_groesse)) * float(foerder_satz_eur_ha_a)
@@ -1417,6 +2382,8 @@ def berechne_foerder_und_zertifikate_szenario(co2_minderung_t_a, flaechen_groess
         "foerder_erloes_eur_a": round(foerder_erloes_a, 2),
         "gesamt_zusatz_erloes_eur_a": round(gesamt_zusatz_erloes_a, 2),
     }
+
+
 with st.expander("🏆 Top-10 Multikriterien-Ranking & Förder-/CO₂-Zertifikats-Simulation", expanded=False):
     b48_flaeche = float(st.session_state.get("moor_flaeche_val", 10.0))
     b48_ertrag = float(st.session_state.get("moor_ertrag_val", 800.0))
@@ -1446,6 +2413,8 @@ with st.expander("🏆 Top-10 Multikriterien-Ranking & Förder-/CO₂-Zertifikat
     m48_1.metric("CO₂-Zertifikats-Erlös / Jahr", f"{b48_sim['co2_erloes_eur_a']:,.2f} €")
     m48_2.metric("Flächenförderung / Jahr", f"{b48_sim['foerder_erloes_eur_a']:,.2f} €")
     m48_3.metric("Zusätzliche Erlöse gesamt / Jahr", f"{b48_sim['gesamt_zusatz_erloes_eur_a']:,.2f} €")
+
+
 def erstelle_bericht_text(flaechen_groesse, bundesland, moor_typ, vorher_nutzung, bewirtschaftung, verwertung, folge, kb_a, kv_a, netto_a, co2_t_a):
     kt_bauer = (float(kb_a) / float(co2_t_a)) if float(co2_t_a) > 0 else 0.0
     kt_volk = (float(kv_a) / float(co2_t_a)) if float(co2_t_a) > 0 else 0.0
@@ -1459,6 +2428,8 @@ def erstelle_bericht_text(flaechen_groesse, bundesland, moor_typ, vorher_nutzung
         f"Netto-Ertrag / Jahr: {float(netto_a):,.2f} EUR/a",
     ]
     return "\n".join(zeilen)
+
+
 with st.expander("📄 Kompakten Textbericht erzeugen & herunterladen", expanded=False):
     b50_flaeche = float(st.session_state.get("moor_flaeche_val", 10.0))
     b50_land = st.session_state.get("moor_bundesland_val", "Schleswig-Holstein")
@@ -1486,6 +2457,8 @@ with st.expander("📄 Kompakten Textbericht erzeugen & herunterladen", expanded
         mime="text/plain",
         key="b50_txt_download",
     )
+
+
 def berechne_szenario_matrix_flaeche_foerderung(basis_flaeche, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland, flaechen_faktoren=(0.5, 1.0, 2.0), foerder_saetze=(0.0, 500.0, 1000.0)):
     df_ref = erstelle_top_optionen_ranking(basis_flaeche, bisherige_ertraege_pro_ha, kaufkosten_gesamt, bundesland, top_n=1)
     basis_netto_ha = (float(df_ref["Netto_EUR_a"].iloc[0]) / float(basis_flaeche)) if (not df_ref.empty and float(basis_flaeche) > 0) else 0.0
@@ -1506,6 +2479,8 @@ def berechne_szenario_matrix_flaeche_foerderung(basis_flaeche, bisherige_ertraeg
                 "Netto_gesamt_EUR_a": round(netto_mit_foerd, 2),
             })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("🧪 Szenario-Matrix: Flächenskalierung & Förderhöhen", expanded=False):
     b52_flaeche = float(st.session_state.get("moor_flaeche_val", 10.0))
     b52_ertrag = float(st.session_state.get("moor_ertrag_val", 800.0))
@@ -1520,6 +2495,8 @@ with st.expander("🧪 Szenario-Matrix: Flächenskalierung & Förderhöhen", exp
         mime="text/csv",
         key="b52_szenario_csv_download",
     )
+
+
 def berechne_beccs_sensitivitaet_biomasse_und_grad(biomasse_basis_t, grad_basis_pct, kosten_faktor_gesamt_eur_t, flaechen_kosten_a, co2_preis_eur_t, mengen_faktoren=(0.75, 1.0, 1.25), grade_liste=(80.0, 90.0, 95.0)):
     zeilen = []
     for m_f in mengen_faktoren:
@@ -1539,6 +2516,8 @@ def berechne_beccs_sensitivitaet_biomasse_und_grad(biomasse_basis_t, grad_basis_
                 "Netto_EUR_a": round(netto, 2),
             })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("⚙️ BECCS-Matrix: Biomassemenge & Abscheidegrad", expanded=False):
     b54_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0)
     b54_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0)
@@ -1557,6 +2536,8 @@ with st.expander("⚙️ BECCS-Matrix: Biomassemenge & Abscheidegrad", expanded=
         mime="text/csv",
         key="b54_beccs_csv_download",
     )
+
+
 def erstelle_klima_bilanz_uebersicht(flaechen_groesse, moor_typ, vorher_nutzung, beccs_biomasse_t, beccs_abscheide_grad_pct):
     moor_co2 = float(flaechen_groesse) * {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 22.0}.get(moor_typ, 24.0) * (1.15 if vorher_nutzung == "Ackerland" else 1.0)
     beccs_co2 = float(beccs_biomasse_t) * 1.2 * (float(beccs_abscheide_grad_pct) / 100.0)
@@ -1566,6 +2547,8 @@ def erstelle_klima_bilanz_uebersicht(flaechen_groesse, moor_typ, vorher_nutzung,
         {"Pfad": "BECCS-Anlage", "CO2_Minderung_bzw_Abscheidung_t_a": round(beccs_co2, 2), "Anteil_pct": round((beccs_co2 / gesamt_co2 * 100.0) if gesamt_co2 > 0 else 0.0, 1)},
         {"Pfad": "Summe kombiniert", "CO2_Minderung_bzw_Abscheidung_t_a": round(gesamt_co2, 2), "Anteil_pct": 100.0 if gesamt_co2 > 0 else 0.0},
     ])
+
+
 with st.expander("🌐 Kombinierte CO₂-Bilanz: Moor & BECCS im Überblick", expanded=False):
     b56_df = erstelle_klima_bilanz_uebersicht(
         float(st.session_state.get("moor_flaeche_val", 10.0)),
@@ -1580,6 +2563,8 @@ with st.expander("🌐 Kombinierte CO₂-Bilanz: Moor & BECCS im Überblick", ex
     fig56.add_trace(go.Bar(x=b56_einzel["Pfad"], y=b56_einzel["CO2_Minderung_bzw_Abscheidung_t_a"], name="CO₂ (t/Jahr)"))
     fig56.update_layout(title="Jährliche CO₂-Wirkung nach Pfad (t/Jahr)", xaxis_title="Pfad", yaxis_title="Tonnen CO₂ / Jahr", template="plotly_white")
     st.plotly_chart(fig56, use_container_width=True)
+
+
 def pruefe_modell_parameter(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkosten_gesamt, beccs_biomasse_t, beccs_abscheide_grad_pct, co2_preis_eur_t):
     hinweise = []
     if float(flaechen_groesse) < 5.0:
@@ -1595,6 +2580,8 @@ def pruefe_modell_parameter(flaechen_groesse, bisherige_ertraege_pro_ha, kaufkos
     if not hinweise:
         hinweise.append("Alle Kernparameter liegen im plausiblen Standardbereich.")
     return hinweise
+
+
 with st.expander("🩺 Plausibilitäts- & Parameter-Check", expanded=False):
     b58_meldungen = pruefe_modell_parameter(
         float(st.session_state.get("moor_flaeche_val", 10.0)),
@@ -1606,7 +2593,9 @@ with st.expander("🩺 Plausibilitäts- & Parameter-Check", expanded=False):
     )
     for m58 in b58_meldungen:
         st.info(m58)
-        def berechne_kosten_aufgliederung_ha(kosten_bauer_a, kosten_volk_a, flaechen_groesse):
+
+
+def berechne_kosten_aufgliederung_ha(kosten_bauer_a, kosten_volk_a, flaechen_groesse):
     fl = max(float(flaechen_groesse), 0.1)
     kb_ha = float(kosten_bauer_a) / fl
     kv_ha = float(kosten_volk_a) / fl
@@ -1616,6 +2605,8 @@ with st.expander("🩺 Plausibilitäts- & Parameter-Check", expanded=False):
         {"Position": "Volkswirtschaftliche Differenz / ha / a", "EUR_pro_ha_a": round(diff_ha, 2), "EUR_gesamt_a": round(diff_ha * fl, 2)},
         {"Position": "Kosten Volkswirtschaft / ha / a", "EUR_pro_ha_a": round(kv_ha, 2), "EUR_gesamt_a": round(float(kosten_volk_a), 2)},
     ])
+
+
 with st.expander("🧾 Hektar- & Gesamtkostenstruktur (Bauer vs. Volkswirtschaft)", expanded=False):
     b60_fl = float(st.session_state.get("moor_flaeche_val", 10.0))
     if st.session_state.get("b29_netto_active") is not None:
@@ -1631,16 +2622,22 @@ with st.expander("🧾 Hektar- & Gesamtkostenstruktur (Bauer vs. Volkswirtschaft
     fig60.add_trace(go.Bar(x=b60_df["Position"], y=b60_df["EUR_pro_ha_a"], name="€/ha/a"))
     fig60.update_layout(title="Kostenstruktur je Hektar und Jahr (€/ha/a)", xaxis_title="Kostenposition", yaxis_title="Euro / ha / Jahr", template="plotly_white")
     st.plotly_chart(fig60, use_container_width=True)
+
+
 def setze_gesicherte_werte_zurueck():
     for k in ["b29_kb_active", "b29_kv_active", "b29_netto_active", "b29_quelle"]:
         if k in st.session_state:
             st.session_state[k] = None
-            with st.expander("🧹 Session-State & Gesicherte Werte verwalten", expanded=False):
+
+
+with st.expander("🧹 Session-State & Gesicherte Werte verwalten", expanded=False):
     st.caption("Setzt nur die über Block 29 gesicherten Detailwerte zurück; reguläre Eingaben in Schritt 1–3 bleiben erhalten.")
     if st.button("Gesicherte Detailwerte zurücksetzen", key="b62_btn_reset"):
         setze_gesicherte_werte_zurueck()
         st.rerun()
-        def berechne_foerder_sensitivitaet_uebersicht(flaechen_groesse, basis_netto_a, foerder_liste=(0.0, 250.0, 500.0, 750.0, 1000.0, 1500.0)):
+
+
+def berechne_foerder_sensitivitaet_uebersicht(flaechen_groesse, basis_netto_a, foerder_liste=(0.0, 250.0, 500.0, 750.0, 1000.0, 1500.0)):
     fl = float(flaechen_groesse)
     bn = float(basis_netto_a)
     zeilen = []
@@ -1654,6 +2651,8 @@ def setze_gesicherte_werte_zurueck():
             "Netto_10_Jahre_EUR": round(gesamt_netto * 10.0, 2),
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("💶 Förder-Sensitivität (0 – 1.500 €/ha/a auf Basis-Nettoertrag)", expanded=False):
     b64_fl = float(st.session_state.get("moor_flaeche_val", 10.0))
     if st.session_state.get("b29_netto_active") is not None:
@@ -1667,6 +2666,8 @@ with st.expander("💶 Förder-Sensitivität (0 – 1.500 €/ha/a auf Basis-Net
     fig64.add_trace(go.Bar(x=b64_df["Foerderung_EUR_ha_a"].astype(str) + " €/ha/a", y=b64_df["Netto_mit_Foerderung_EUR_a"], name="Netto mit Förderung (€/a)"))
     fig64.update_layout(title="Netto-Ertrag nach Förderhöhe (€/Jahr)", xaxis_title="Flächenförderung", yaxis_title="Netto-Ertrag (€/Jahr)", template="plotly_white")
     st.plotly_chart(fig64, use_container_width=True)
+
+
 def erstelle_10_jahres_export_df(netto_moor_a, kosten_volk_moor_a, kosten_firma_beccs_a, kosten_volk_beccs_a, jahre_anzahl=10):
     reihen = berechne_10_jahres_reihen(
         netto_moor_a=netto_moor_a,
@@ -1682,6 +2683,8 @@ def erstelle_10_jahres_export_df(netto_moor_a, kosten_volk_moor_a, kosten_firma_
         "BECCS_Kosten_Firma_kum_EUR": reihen["beccs_firma_kum"],
         "BECCS_Kosten_Volk_kum_EUR": reihen["beccs_volk_kum"],
     })
+
+
 with st.expander("📤 10-Jahres-Zeitreihe als CSV exportieren", expanded=False):
     b66_fl = float(st.session_state.get("moor_flaeche_val", 10.0))
     if st.session_state.get("b29_netto_active") is not None:
@@ -1709,6 +2712,8 @@ with st.expander("📤 10-Jahres-Zeitreihe als CSV exportieren", expanded=False)
         mime="text/csv",
         key="b66_10j_csv_download",
     )
+
+
 def berechne_spezifische_kennwerte_pro_ha(flaechen_groesse, kosten_bauer_a, kosten_volk_a, erloes_a, netto_a):
     fl = max(float(flaechen_groesse), 0.1)
     return {
@@ -1717,6 +2722,8 @@ def berechne_spezifische_kennwerte_pro_ha(flaechen_groesse, kosten_bauer_a, kost
         "erloes_ha": round(float(erloes_a) / fl, 2),
         "netto_ha": round(float(netto_a) / fl, 2),
     }
+
+
 with st.expander("📐 Spezifische Kennwerte je Hektar (€/ha/a)", expanded=False):
     b68_fl = float(st.session_state.get("moor_flaeche_val", 10.0))
     b68_ertrag = float(st.session_state.get("moor_ertrag_val", 800.0))
@@ -1737,6 +2744,8 @@ with st.expander("📐 Spezifische Kennwerte je Hektar (€/ha/a)", expanded=Fal
     c68_2.metric("Kosten Volk / ha", f"{b68_kw['kosten_volk_ha']:,.2f} €")
     c68_3.metric("Erlös / ha", f"{b68_kw['erloes_ha']:,.2f} €")
     c68_4.metric("Netto / ha", f"{b68_kw['netto_ha']:,.2f} €")
+
+
 def berechne_beccs_kennzahlen_je_tonne(biomasse_t_a, abscheide_grad_pct, kosten_firma_a, kosten_volk_a, co2_preis_eur_t):
     co2_t = float(biomasse_t_a) * 1.2 * (float(abscheide_grad_pct) / 100.0)
     if co2_t <= 0:
@@ -1751,7 +2760,9 @@ def berechne_beccs_kennzahlen_je_tonne(biomasse_t_a, abscheide_grad_pct, kosten_
         "erloes_t": round(float(co2_preis_eur_t), 2),
         "marge_t": round(marge_t, 2),
     }
-        with st.expander("🏭 BECCS-Stückkosten & Deckungsbeitrag pro Tonne CO₂", expanded=False):
+
+
+with st.expander("🏭 BECCS-Stückkosten & Deckungsbeitrag pro Tonne CO₂", expanded=False):
     b70_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0)
     b70_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0)
     b70_bio_f = {"Forstrestholz / Altholz": 15.0, "Landwirtschaftliche Reststoffe (Stroh)": 20.0, "Spezielle Energiepflanzen (Miscanthus)": 40.0}.get(st.session_state.get("beccs_art", "Forstrestholz / Altholz"), 15.0)
@@ -1768,6 +2779,8 @@ def berechne_beccs_kennzahlen_je_tonne(biomasse_t_a, abscheide_grad_pct, kosten_
     c70_2.metric("Kosten Volk / t CO₂", f"{b70_kw['kosten_volk_t']:,.2f} €")
     c70_3.metric("Erlös / t CO₂", f"{b70_kw['erloes_t']:,.2f} €")
     c70_4.metric("Marge / t CO₂", f"{b70_kw['marge_t']:,.2f} €")
+
+
 def erstelle_projekt_steckbrief_df(session_state_obj):
     flaeche = float(session_state_obj.get("moor_flaeche_val", 10.0))
     bundesland = session_state_obj.get("moor_bundesland_val", "Schleswig-Holstein")
@@ -1796,6 +2809,8 @@ def erstelle_projekt_steckbrief_df(session_state_obj):
         {"Kennzahl": "Kosten Volkswirtschaft / Jahr", "Wert": f"{kv:,.2f} €"},
         {"Kennzahl": "Netto-Ertrag / Jahr", "Wert": f"{netto:,.2f} €"},
     ])
+
+
 with st.expander("📌 Projekt-Steckbrief & Aktueller Stand", expanded=False):
     b72_df = erstelle_projekt_steckbrief_df(st.session_state)
     st.dataframe(b72_df, use_container_width=True)
@@ -1806,11 +2821,15 @@ with st.expander("📌 Projekt-Steckbrief & Aktueller Stand", expanded=False):
         mime="text/csv",
         key="b72_steckbrief_csv",
     )
+
+
 def berechne_break_even_co2_preis(kosten_firma_a, co2_abgeschieden_t_a):
     co2_t = float(co2_abgeschieden_t_a)
     if co2_t <= 0:
         return 0.0
     return round(float(kosten_firma_a) / co2_t, 2)
+
+
 with st.expander("⚖️ Break-even CO₂-Preis für BECCS", expanded=False):
     b74_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0)
     b74_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0)
@@ -1826,6 +2845,8 @@ with st.expander("⚖️ Break-even CO₂-Preis für BECCS", expanded=False):
     c74_1.metric("Break-even CO₂-Preis", f"{b74_be_preis:,.2f} € / t CO₂")
     c74_2.metric("Aktueller CO₂-Preis", f"{b74_akt_preis:,.2f} € / t CO₂")
     c74_3.metric("Abstand zum Break-even", f"{b74_akt_preis - b74_be_preis:+,.2f} € / t CO₂")
+
+
 def erstelle_annahmen_tabelle_df():
     return pd.DataFrame([
         {"Bereich": "Flächenkauf-Annuität", "Annahme": "Kaufkosten / 10 Jahre pro Jahr", "Quelle / Hinweis": "Modellparameter"},
@@ -1835,6 +2856,8 @@ def erstelle_annahmen_tabelle_df():
         {"Bereich": "Torfmoos + Sonnentau", "Annahme": "Zusatzkosten Etablierung/Laufend/Ernte-Transport + 15.750 €/ha/a Erlös", "Quelle / Hinweis": "Torfmoos-Parameter"},
         {"Bereich": "BECCS CO₂-Faktor", "Annahme": "Biomasse (t/a) * 1,2 * (Abscheidegrad / 100)", "Quelle / Hinweis": "BECCS-Berechnung"},
     ])
+
+
 with st.expander("📚 Modellannahmen & Formelübersicht", expanded=False):
     b76_df = erstelle_annahmen_tabelle_df()
     st.dataframe(b76_df, use_container_width=True)
@@ -1845,6 +2868,8 @@ with st.expander("📚 Modellannahmen & Formelübersicht", expanded=False):
         mime="text/csv",
         key="b76_annahmen_csv",
     )
+
+
 def berechne_jahres_cashflow_tabelle(jaehrlicher_netto_ertrag, jaehrliche_kosten_volk, jahre_anzahl=10):
     zeilen = []
     kum_netto = 0.0
@@ -1860,6 +2885,8 @@ def berechne_jahres_cashflow_tabelle(jaehrlicher_netto_ertrag, jaehrliche_kosten
             "Kosten_Volk_Kum_EUR": round(kum_volk, 2),
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("🗓️ Kumulierte Cashflow- & Kosten-Tabelle (10 Jahre)", expanded=False):
     b78_fl = float(st.session_state.get("moor_flaeche_val", 10.0))
     if st.session_state.get("b29_netto_active") is not None:
@@ -1878,6 +2905,8 @@ with st.expander("🗓️ Kumulierte Cashflow- & Kosten-Tabelle (10 Jahre)", exp
         mime="text/csv",
         key="b78_cashflow_csv",
     )
+
+
 def berechne_10_jahres_hektar_summen(flaechen_groesse, kosten_bauer_a, kosten_volk_a, netto_ertrag_a, jahre_anzahl=10):
     fl = max(float(flaechen_groesse), 0.1)
     j_n = float(jahre_anzahl)
@@ -1889,6 +2918,8 @@ def berechne_10_jahres_hektar_summen(flaechen_groesse, kosten_bauer_a, kosten_vo
         "kosten_volk_10j_ges": round(float(kosten_volk_a) * j_n, 2),
         "netto_10j_ges": round(float(netto_ertrag_a) * j_n, 2),
     }
+
+
 with st.expander("📏 10-Jahres-Summen je Hektar & Gesamtprojekt", expanded=False):
     b80_fl = float(st.session_state.get("moor_flaeche_val", 10.0))
     if st.session_state.get("b29_netto_active") is not None:
@@ -1914,6 +2945,8 @@ with st.expander("📏 10-Jahres-Summen je Hektar & Gesamtprojekt", expanded=Fal
         mime="text/csv",
         key="b80_10j_summen_csv",
     )
+
+
 def berechne_differenz_zur_bisherigen_nutzung(flaechen_groesse, bisherige_ertraege_pro_ha, neuer_netto_ertrag_a):
     bisher_gesamt_a = float(flaechen_groesse) * float(bisherige_ertraege_pro_ha)
     neu_a = float(neuer_netto_ertrag_a)
@@ -1925,6 +2958,8 @@ def berechne_differenz_zur_bisherigen_nutzung(flaechen_groesse, bisherige_ertrae
         "differenz_a": round(diff_a, 2),
         "differenz_ha_a": round(diff_ha_a, 2),
     }
+
+
 with st.expander("🔁 Vergleich gegen bisherige Flächenerträge (Opportunitäts-Check)", expanded=False):
     b82_fl = float(st.session_state.get("moor_flaeche_val", 10.0))
     b82_ertrag = float(st.session_state.get("moor_ertrag_val", 800.0))
@@ -1938,6 +2973,8 @@ with st.expander("🔁 Vergleich gegen bisherige Flächenerträge (Opportunität
     c82_1.metric("Bisherige Erträge / Jahr", f"{b82_diff['bisher_gesamt_a']:,.2f} €")
     c82_2.metric("Aktueller Netto-Ertrag / Jahr", f"{b82_diff['neu_gesamt_a']:,.2f} €")
     c82_3.metric("Differenz / Jahr", f"{b82_diff['differenz_a']:+,.2f} € ({b82_diff['differenz_ha_a']:+,.2f} €/ha)")
+
+
 def berechne_zeithorizont_vergleich_df(netto_ertrag_a, kosten_bauer_a, kosten_volk_a, horizonte=(1, 5, 10, 20)):
     zeilen = []
     for h in horizonte:
@@ -1949,6 +2986,8 @@ def berechne_zeithorizont_vergleich_df(netto_ertrag_a, kosten_bauer_a, kosten_vo
             "Kosten_Volk_kum_EUR": round(float(kosten_volk_a) * j_n, 2),
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("🕰️ Zeithorizonte im Vergleich (1, 5, 10 und 20 Jahre)", expanded=False):
     b84_fl = float(st.session_state.get("moor_flaeche_val", 10.0))
     if st.session_state.get("b29_netto_active") is not None:
@@ -1969,6 +3008,8 @@ with st.expander("🕰️ Zeithorizonte im Vergleich (1, 5, 10 und 20 Jahre)", e
         mime="text/csv",
         key="b84_horizonte_csv",
     )
+
+
 def berechne_beccs_zeithorizont_df(kosten_firma_a, kosten_volk_a, erloes_a, horizonte=(1, 5, 10, 20)):
     zeilen = []
     for h in horizonte:
@@ -1982,6 +3023,8 @@ def berechne_beccs_zeithorizont_df(kosten_firma_a, kosten_volk_a, erloes_a, hori
             "BECCS_Netto_kum_EUR": round(netto_a * j_n, 2),
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("⚡ BECCS-Zeithorizonte (1, 5, 10 und 20 Jahre)", expanded=False):
     b86_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0)
     b86_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0)
@@ -2016,6 +3059,8 @@ def erstelle_moor_vs_beccs_netto_matrix(netto_moor_a, netto_beccs_a, horizonte=(
             "Differenz_Moor_minus_BECCS_EUR": round(m_kum - b_kum, 2),
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("🆚 Direkter Netto-Vergleich: Moor vs. BECCS über Zeithorizonte", expanded=False):
     b88_fl = float(st.session_state.get("moor_flaeche_val", 10.0))
     if st.session_state.get("b29_netto_active") is not None:
@@ -2042,11 +3087,15 @@ with st.expander("🆚 Direkter Netto-Vergleich: Moor vs. BECCS über Zeithorizo
         mime="text/csv",
         key="b88_netto_vs_csv",
     )
-        def berechne_co2_pro_euro_kosten(co2_t_a, kosten_eur_a):
+
+
+def berechne_co2_pro_euro_kosten(co2_t_a, kosten_eur_a):
     k_val = float(kosten_eur_a)
     if k_val <= 0:
         return 0.0
     return round(float(co2_t_a) / k_val, 6)
+
+
 with st.expander("🌱 CO₂-Leistung je eingesetztem Euro (Effizienz-Check)", expanded=False):
     b90_fl = float(st.session_state.get("moor_flaeche_val", 10.0))
     b90_mtyp = st.session_state.get("moor_typ_val", "Hochmoor")
@@ -2064,6 +3113,8 @@ with st.expander("🌱 CO₂-Leistung je eingesetztem Euro (Effizienz-Check)", e
     c90_1, c90_2 = st.columns(2)
     c90_1.metric("t CO₂ / € (Kosten Bauer)", f"{b90_eff_bauer:.6f} t/€")
     c90_2.metric("t CO₂ / € (Kosten Volkswirtschaft)", f"{b90_eff_volk:.6f} t/€")
+
+
 def erstelle_abschluss_uebersicht_df(session_state_obj):
     flaeche = float(session_state_obj.get("moor_flaeche_val", 10.0))
     ertrag = float(session_state_obj.get("moor_ertrag_val", 800.0))
@@ -2096,6 +3147,8 @@ def erstelle_abschluss_uebersicht_df(session_state_obj):
         {"Modul": "Moor / Paludikultur", "Bundesland": bundesland, "CO2_t_a": round(co2_moor, 2), "Kosten_Bauer_EUR_a": round(kb_moor, 2), "Kosten_Volk_EUR_a": round(kv_moor, 2), "Netto_EUR_a": round(netto_moor, 2)},
         {"Modul": "BECCS-Anlage", "Bundesland": "-", "CO2_t_a": round(co2_beccs, 2), "Kosten_Bauer_EUR_a": round(kb_beccs, 2), "Kosten_Volk_EUR_a": round(kv_beccs, 2), "Netto_EUR_a": round(netto_beccs, 2)},
     ])
+
+
 with st.expander("📋 Gesamtergebnis-Übersicht (Moor vs. BECCS)", expanded=False):
     b92_df = erstelle_abschluss_uebersicht_df(st.session_state)
     st.dataframe(b92_df, use_container_width=True)
@@ -2106,6 +3159,8 @@ with st.expander("📋 Gesamtergebnis-Übersicht (Moor vs. BECCS)", expanded=Fal
         mime="text/csv",
         key="b92_gesamtergebnis_csv",
     )
+
+
 def erstelle_json_export_str(session_state_obj):
     import json
     df_u = erstelle_abschluss_uebersicht_df(session_state_obj)
@@ -2128,6 +3183,8 @@ def erstelle_json_export_str(session_state_obj):
         "ergebnisse": df_u.to_dict(orient="records"),
     }
     return json.dumps(payload, indent=2, ensure_ascii=False)
+
+
 with st.expander("🗂️ Strukturierter JSON-Export der aktuellen Modellierung", expanded=False):
     b94_json = erstelle_json_export_str(st.session_state)
     st.code(b94_json, language="json")
@@ -2138,10 +3195,13 @@ with st.expander("🗂️ Strukturierter JSON-Export der aktuellen Modellierung"
         mime="application/json",
         key="b94_json_download",
     )
+
+
 if "b95_szenario_a" not in st.session_state:
     st.session_state.b95_szenario_a = None
 if "b95_szenario_b" not in st.session_state:
     st.session_state.b95_szenario_b = None
+
 
 def erfasse_aktuelles_szenario(session_state_obj, label="Szenario"):
     df_akt = erstelle_abschluss_uebersicht_df(session_state_obj)
@@ -2159,6 +3219,7 @@ def erfasse_aktuelles_szenario(session_state_obj, label="Szenario"):
         "BECCS_Netto_EUR_a": float(beccs_row["Netto_EUR_a"]) if beccs_row is not None else 0.0,
     }
 
+
 def erstelle_szenario_ab_vergleich_df(szen_a, szen_b):
     zeilen = []
     for k in ["Bundesland", "Flaeche_ha", "Moortyp", "Bewirtschaftung", "Moor_CO2_t_a", "Moor_Netto_EUR_a", "BECCS_CO2_t_a", "BECCS_Netto_EUR_a"]:
@@ -2174,6 +3235,8 @@ def erstelle_szenario_ab_vergleich_df(szen_a, szen_b):
             "Differenz_B_minus_A": diff_str,
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("🔀 Szenario A vs. Szenario B speichern & vergleichen", expanded=False):
     c96_1, c96_2, c96_3 = st.columns(3)
     if c96_1.button("Aktuellen Stand als Szenario A sichern", key="b96_save_a"):
@@ -2195,6 +3258,8 @@ with st.expander("🔀 Szenario A vs. Szenario B speichern & vergleichen", expan
         )
     else:
         st.caption("Noch kein Szenario A oder B gesichert.")
+
+
 def berechne_portfolio_mischung_df(anteil_moor_pct, netto_moor_a, co2_moor_t_a, kosten_volk_moor_a, netto_beccs_a, co2_beccs_t_a, kosten_volk_beccs_a):
     w_m = max(0.0, min(1.0, float(anteil_moor_pct) / 100.0))
     w_b = 1.0 - w_m
@@ -2210,6 +3275,8 @@ def berechne_portfolio_mischung_df(anteil_moor_pct, netto_moor_a, co2_moor_t_a, 
         "Misch_Kosten_Volk_EUR_a": round(misch_kv, 2),
         "Misch_Kosten_Volk_EUR_pro_t": round(misch_kt_volk, 2),
     }])
+
+
 with st.expander("🧩 Portfolio-Mix: Gewichtete Kombination aus Moor & BECCS", expanded=False):
     b98_anteil = st.slider("Gewichtung Moor / Paludikultur (%)", min_value=0, max_value=100, value=50, step=5, key="b98_moor_anteil")
     b98_df_u = erstelle_abschluss_uebersicht_df(st.session_state)
@@ -2234,6 +3301,8 @@ with st.expander("🧩 Portfolio-Mix: Gewichtete Kombination aus Moor & BECCS", 
     fig98.add_trace(go.Scatter(x=anteile_x, y=netto_y, mode="lines+markers", name="Gemischter Netto-Ertrag (€/a)"))
     fig98.update_layout(title="Netto-Ertrag in Abhängigkeit vom Moor-Anteil im Portfolio", xaxis_title="Anteil Moor / Paludikultur (%)", yaxis_title="Netto-Ertrag (€/Jahr)", template="plotly_white")
     st.plotly_chart(fig98, use_container_width=True)
+
+
 def erstelle_modul_status_tabelle():
     return pd.DataFrame([
         {"Baustein": "Kulturen & Verwertungen", "Status": "Aktiv", "Details": "Nasswiese, Tierhaltung, Seggen, Torfmoos, Paludi-PV, Schilf, Rohrglanzgras, Schwarzerle, Rohrkolben"},
@@ -2241,6 +3310,8 @@ def erstelle_modul_status_tabelle():
         {"Baustein": "BECCS & Sensitivitäten", "Status": "Aktiv", "Details": "CO₂-Zertifikatspreis, Biomassemenge & Abscheidegrad, Break-even-Preis"},
         {"Baustein": "Szenarien & Exporte", "Status": "Aktiv", "Details": "CSV-Exporte, JSON-Export, Szenario A/B-Vergleich und Portfolio-Mix"},
     ])
+
+
 with st.expander("🧾 Modul-Übersicht & Ausbaustatus (Blöcke 1–100)", expanded=False):
     b100_df = erstelle_modul_status_tabelle()
     st.dataframe(b100_df, use_container_width=True)
@@ -2251,6 +3322,8 @@ with st.expander("🧾 Modul-Übersicht & Ausbaustatus (Blöcke 1–100)", expan
         mime="text/csv",
         key="b100_modul_csv",
     )
+
+
 def erstelle_kombinierten_szenario_export_df(session_state_obj, anteil_moor_pct=50.0):
     df_u = erstelle_abschluss_uebersicht_df(session_state_obj)
     m_row = df_u[df_u["Modul"] == "Moor / Paludikultur"].iloc[0]
@@ -2286,6 +3359,8 @@ def erstelle_kombinierten_szenario_export_df(session_state_obj, anteil_moor_pct=
             "Zusatz": f"Diff (B-A): {r_ab['Differenz_B_minus_A']}",
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("📦 Kombinierter Export: Portfolio-Mix & Szenario A/B", expanded=False):
     b102_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b102_df = erstelle_kombinierten_szenario_export_df(st.session_state, anteil_moor_pct=b102_anteil)
@@ -2297,6 +3372,8 @@ with st.expander("📦 Kombinierter Export: Portfolio-Mix & Szenario A/B", expan
         mime="text/csv",
         key="b102_kombi_csv",
     )
+
+
 def berechne_kumulierten_portfolio_cashflow(anteil_moor_pct, netto_moor_a, kosten_volk_moor_a, netto_beccs_a, kosten_volk_beccs_a, jahre_anzahl=10):
     w_m = max(0.0, min(1.0, float(anteil_moor_pct) / 100.0))
     w_b = 1.0 - w_m
@@ -2316,7 +3393,9 @@ def berechne_kumulierten_portfolio_cashflow(anteil_moor_pct, netto_moor_a, koste
             "Portfolio_Kosten_Volk_Kum_EUR": round(kum_kv, 2),
         })
     return pd.DataFrame(zeilen)
-        with st.expander("💹 10-Jahres-Cashflow des gewichteten Portfolio-Mix", expanded=False):
+
+
+with st.expander("💹 10-Jahres-Cashflow des gewichteten Portfolio-Mix", expanded=False):
     b104_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b104_df_u = erstelle_abschluss_uebersicht_df(st.session_state)
     b104_m = b104_df_u[b104_df_u["Modul"] == "Moor / Paludikultur"].iloc[0]
@@ -2342,6 +3421,8 @@ def berechne_kumulierten_portfolio_cashflow(anteil_moor_pct, netto_moor_a, koste
         mime="text/csv",
         key="b104_portfolio_cf_csv",
     )
+
+
 def berechne_co2_pfad_vergleich_df(flaechen_groesse, moor_typ, vorher_nutzung, beccs_biomasse_t, beccs_abscheide_grad_pct):
     moor_co2 = float(flaechen_groesse) * {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 22.0}.get(moor_typ, 24.0) * (1.15 if vorher_nutzung == "Ackerland" else 1.0)
     beccs_co2 = float(beccs_biomasse_t) * 1.2 * (float(beccs_abscheide_grad_pct) / 100.0)
@@ -2357,6 +3438,8 @@ def berechne_co2_pfad_vergleich_df(flaechen_groesse, moor_typ, vorher_nutzung, b
             "Gesamt_CO2_kum_t": round(m_kum + b_kum, 2),
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("🌿🔥 Kumulierte CO₂-Wirkung über Zeithorizonte (Moor & BECCS)", expanded=False):
     b106_df = berechne_co2_pfad_vergleich_df(
         float(st.session_state.get("moor_flaeche_val", 10.0)),
@@ -2373,6 +3456,8 @@ with st.expander("🌿🔥 Kumulierte CO₂-Wirkung über Zeithorizonte (Moor & 
         mime="text/csv",
         key="b106_co2_horizonte_csv",
     )
+
+
 def erstelle_gesamt_bundle_json(session_state_obj, anteil_moor_pct=50.0):
     import json
     df_u = erstelle_abschluss_uebersicht_df(session_state_obj)
@@ -2402,6 +3487,8 @@ def erstelle_gesamt_bundle_json(session_state_obj, anteil_moor_pct=50.0):
         "szenario_b": session_state_obj.get("b95_szenario_b"),
     }
     return json.dumps(bundle, indent=2, ensure_ascii=False)
+
+
 with st.expander("📦 Gesamt-Bundle (Module, Portfolio-Mix, CO₂-Horizonte & A/B)", expanded=False):
     b108_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b108_json = erstelle_gesamt_bundle_json(st.session_state, anteil_moor_pct=b108_anteil)
@@ -2413,6 +3500,8 @@ with st.expander("📦 Gesamt-Bundle (Module, Portfolio-Mix, CO₂-Horizonte & A
         mime="application/json",
         key="b108_bundle_json_btn",
     )
+
+
 def erstelle_kennzahlen_flach_df(session_state_obj, anteil_moor_pct=50.0):
     df_u = erstelle_abschluss_uebersicht_df(session_state_obj)
     m_row = df_u[df_u["Modul"] == "Moor / Paludikultur"].iloc[0]
@@ -2439,6 +3528,8 @@ def erstelle_kennzahlen_flach_df(session_state_obj, anteil_moor_pct=50.0):
         {"Kennzahl": f"Portfolio ({df_mix['Anteil_Moor_pct']}% Moor) Netto (€/a)", "Wert": df_mix["Misch_Netto_EUR_a"]},
         {"Kennzahl": f"Portfolio ({df_mix['Anteil_Moor_pct']}% Moor) Kosten Volk (€/a)", "Wert": df_mix["Misch_Kosten_Volk_EUR_a"]},
     ])
+
+
 with st.expander("📄 Flache Kennzahlen-Tabelle für Weiterverarbeitung (CSV)", expanded=False):
     b110_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b110_df = erstelle_kennzahlen_flach_df(st.session_state, anteil_moor_pct=b110_anteil)
@@ -2450,11 +3541,15 @@ with st.expander("📄 Flache Kennzahlen-Tabelle für Weiterverarbeitung (CSV)",
         mime="text/csv",
         key="b110_flach_csv_btn",
     )
+
+
 def berechne_beccs_preisschwelle_fuer_gewinn(kosten_firma_a, co2_abgeschieden_t_a, ziel_netto_eur_a=0.0):
     co2_t = float(co2_abgeschieden_t_a)
     if co2_t <= 0:
         return 0.0
     return round((float(kosten_firma_a) + float(ziel_netto_eur_a)) / co2_t, 2)
+
+
 with st.expander("🎯 Ziel-Nettoertrag & benötigter CO₂-Preis bei BECCS", expanded=False):
     b112_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0)
     b112_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0)
@@ -2469,6 +3564,8 @@ with st.expander("🎯 Ziel-Nettoertrag & benötigter CO₂-Preis bei BECCS", ex
     c112_1, c112_2 = st.columns(2)
     c112_1.metric("Abgeschiedenes CO₂ / Jahr", f"{b112_co2:,.2f} t CO₂")
     c112_2.metric("Benötigter CO₂-Preis", f"{b112_req_preis:,.2f} € / t CO₂")
+
+
 def berechne_flaechen_staffel_moor_df(flaechen_liste, moor_typ, vorher_nutzung, bisherige_ertraege_pro_ha, kaufkosten_gesamt):
     zeilen = []
     for fl in flaechen_liste:
@@ -2486,7 +3583,9 @@ def berechne_flaechen_staffel_moor_df(flaechen_liste, moor_typ, vorher_nutzung, 
             "Netto_Ertrag_EUR_a": round(netto_a, 2),
         })
     return pd.DataFrame(zeilen)
-        with st.expander("📐 Flächenstaffel-Übersicht Moor (5 bis 100 ha)", expanded=False):
+
+
+with st.expander("📐 Flächenstaffel-Übersicht Moor (5 bis 100 ha)", expanded=False):
     b114_df = berechne_flaechen_staffel_moor_df(
         [5.0, 10.0, 25.0, 50.0, 100.0],
         st.session_state.get("moor_typ_val", "Hochmoor"),
@@ -2502,6 +3601,8 @@ def berechne_flaechen_staffel_moor_df(flaechen_liste, moor_typ, vorher_nutzung, 
         mime="text/csv",
         key="b114_flaechenstaffel_csv",
     )
+
+
 def berechne_biomasse_staffel_beccs_df(biomasse_liste, abscheide_grad_pct, kosten_faktor_eur_t, flaechen_kosten_a, co2_preis_eur_t):
     zeilen = []
     for bm in biomasse_liste:
@@ -2519,6 +3620,8 @@ def berechne_biomasse_staffel_beccs_df(biomasse_liste, abscheide_grad_pct, koste
             "Netto_EUR_a": round(netto_a, 2),
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("🔥 Biomasse-Staffel BECCS (1.000 bis 25.000 t/a)", expanded=False):
     b116_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0)
     b116_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0)
@@ -2538,7 +3641,9 @@ with st.expander("🔥 Biomasse-Staffel BECCS (1.000 bis 25.000 t/a)", expanded=
         mime="text/csv",
         key="b116_biomasse_staffel_csv",
     )
-        def erstelle_kombinierten_staffel_export_df(df_moor_staffel, df_beccs_staffel):
+
+
+def erstelle_kombinierten_staffel_export_df(df_moor_staffel, df_beccs_staffel):
     m_kopie = df_moor_staffel.copy()
     m_kopie.insert(0, "Pfad", "Moor (Flächenstaffel)")
     m_norm = pd.DataFrame({
@@ -2559,6 +3664,8 @@ with st.expander("🔥 Biomasse-Staffel BECCS (1.000 bis 25.000 t/a)", expanded=
         "Netto_EUR_a": b_kopie["Netto_EUR_a"],
     })
     return pd.concat([m_norm, b_norm], ignore_index=True)
+
+
 with st.expander("📤 Kombinierter Staffel-Export (Moor-Fläche & BECCS-Biomasse)", expanded=False):
     b118_m = berechne_flaechen_staffel_moor_df(
         [5.0, 10.0, 25.0, 50.0, 100.0],
@@ -2586,6 +3693,8 @@ with st.expander("📤 Kombinierter Staffel-Export (Moor-Fläche & BECCS-Biomass
         mime="text/csv",
         key="b118_kombi_staffel_csv",
     )
+
+
 def berechne_staffel_summen_moor(df_moor_staffel):
     if df_moor_staffel is None or df_moor_staffel.empty:
         return {"flaeche_summe_ha": 0.0, "co2_summe_t_a": 0.0, "kosten_bauer_summe_a": 0.0, "kosten_volk_summe_a": 0.0, "netto_summe_a": 0.0}
@@ -2596,6 +3705,8 @@ def berechne_staffel_summen_moor(df_moor_staffel):
         "kosten_volk_summe_a": round(float(df_moor_staffel["Kosten_Volk_EUR_a"].sum()), 2),
         "netto_summe_a": round(float(df_moor_staffel["Netto_Ertrag_EUR_a"].sum()), 2),
     }
+
+
 with st.expander("📊 Summenwerte über die Flächenstaffel Moor (5 – 100 ha)", expanded=False):
     b120_m_df = berechne_flaechen_staffel_moor_df(
         [5.0, 10.0, 25.0, 50.0, 100.0],
@@ -2612,6 +3723,8 @@ with st.expander("📊 Summenwerte über die Flächenstaffel Moor (5 – 100 ha)
     c120_4, c120_5 = st.columns(2)
     c120_4.metric("Kosten Bauer Summe / Jahr", f"{b120_sum['kosten_bauer_summe_a']:,.2f} €")
     c120_5.metric("Kosten Volk Summe / Jahr", f"{b120_sum['kosten_volk_summe_a']:,.2f} €")
+
+
 def berechne_staffel_summen_beccs(df_beccs_staffel):
     if df_beccs_staffel is None or df_beccs_staffel.empty:
         return {"biomasse_summe_t_a": 0.0, "co2_summe_t_a": 0.0, "kosten_firma_summe_a": 0.0, "kosten_volk_summe_a": 0.0, "netto_summe_a": 0.0}
@@ -2622,6 +3735,8 @@ def berechne_staffel_summen_beccs(df_beccs_staffel):
         "kosten_volk_summe_a": round(float(df_beccs_staffel["Kosten_Volk_EUR_a"].sum()), 2),
         "netto_summe_a": round(float(df_beccs_staffel["Netto_EUR_a"].sum()), 2),
     }
+
+
 with st.expander("📈 Summenwerte über die Biomasse-Staffel BECCS (1.000 – 25.000 t/a)", expanded=False):
     b122_tech_f = {"Aminwäsche (Post-Combustion)": 90.0, "Oxyfuel-Verfahren": 110.0, "Druckwechseladsorption (PSA)": 80.0}.get(st.session_state.get("beccs_tech", "Aminwäsche (Post-Combustion)"), 90.0)
     b122_herk_f = {"Regional (< 50 km)": 10.0, "National (50 - 200 km)": 25.0, "International (> 200 km)": 50.0}.get(st.session_state.get("beccs_herkunft", "Regional (< 50 km)"), 10.0)
@@ -2641,6 +3756,8 @@ with st.expander("📈 Summenwerte über die Biomasse-Staffel BECCS (1.000 – 2
     c122_4, c122_5 = st.columns(2)
     c122_4.metric("Kosten Firma Summe / Jahr", f"{b122_sum['kosten_firma_summe_a']:,.2f} €")
     c122_5.metric("Kosten Volk Summe / Jahr", f"{b122_sum['kosten_volk_summe_a']:,.2f} €")
+
+
 def erstelle_staffel_summen_vergleich_df(moor_summen_dict, beccs_summen_dict):
     return pd.DataFrame([
         {
@@ -2658,6 +3775,8 @@ def erstelle_staffel_summen_vergleich_df(moor_summen_dict, beccs_summen_dict):
             "Netto_Summe_a": beccs_summen_dict.get("netto_summe_a", 0.0),
         },
     ])
+
+
 with st.expander("⚖️ Staffelsummen im Vergleich: Moor vs. BECCS", expanded=False):
     b124_m_df = berechne_flaechen_staffel_moor_df(
         [5.0, 10.0, 25.0, 50.0, 100.0],
@@ -2688,6 +3807,8 @@ with st.expander("⚖️ Staffelsummen im Vergleich: Moor vs. BECCS", expanded=F
         mime="text/csv",
         key="b124_staffel_vergleich_csv",
     )
+
+
 def erstelle_summen_und_ab_export_df(moor_summen_dict, beccs_summen_dict, szen_a, szen_b):
     df_s = erstelle_staffel_summen_vergleich_df(moor_summen_dict, beccs_summen_dict).copy()
     df_s.insert(0, "Bereich", "Staffelsummen")
@@ -2707,6 +3828,8 @@ def erstelle_summen_und_ab_export_df(moor_summen_dict, beccs_summen_dict, szen_a
         "Info": "Diff (B-A): " + df_ab["Differenz_B_minus_A"].astype(str),
     })
     return pd.concat([df_s_norm, df_ab_norm], ignore_index=True)
+
+
 with st.expander("📦 Gesamt-Export: Staffelsummen & Szenario A/B (CSV)", expanded=False):
     b126_m_df = berechne_flaechen_staffel_moor_df(
         [5.0, 10.0, 25.0, 50.0, 100.0],
@@ -2739,6 +3862,8 @@ with st.expander("📦 Gesamt-Export: Staffelsummen & Szenario A/B (CSV)", expan
         mime="text/csv",
         key="b126_summen_ab_csv",
     )
+
+
 def berechne_durchschnitt_je_staffelstufe(moor_summen_dict, anzahl_stufen=5, beccs_summen_dict=None):
     stufen = max(int(anzahl_stufen), 1)
     m_co2_avg = round(float(moor_summen_dict.get("co2_summe_t_a", 0.0)) / stufen, 2)
@@ -2758,6 +3883,8 @@ def berechne_durchschnitt_je_staffelstufe(moor_summen_dict, anzahl_stufen=5, bec
             "Netto_Avg_EUR_a": round(float(beccs_summen_dict.get("netto_summe_a", 0.0)) / stufen, 2),
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("📊 Durchschnittswerte je Staffelstufe (Moor & BECCS)", expanded=False):
     b128_m_df = berechne_flaechen_staffel_moor_df(
         [5.0, 10.0, 25.0, 50.0, 100.0],
@@ -2789,6 +3916,8 @@ with st.expander("📊 Durchschnittswerte je Staffelstufe (Moor & BECCS)", expan
         mime="text/csv",
         key="b128_avg_stufen_csv",
     )
+
+
 def erstelle_gesamt_projekt_zusammenfassung_df(session_state_obj, anteil_moor_pct=50.0):
     df_u = erstelle_abschluss_uebersicht_df(session_state_obj)
     m_row = df_u[df_u["Modul"] == "Moor / Paludikultur"].iloc[0]
@@ -2807,6 +3936,8 @@ def erstelle_gesamt_projekt_zusammenfassung_df(session_state_obj, anteil_moor_pc
         {"Bereich": "BECCS-Anlage", "CO2_t_a": b_row["CO2_t_a"], "Kosten_Primaer_EUR_a": b_row["Kosten_Bauer_EUR_a"], "Kosten_Volk_EUR_a": b_row["Kosten_Volk_EUR_a"], "Netto_EUR_a": b_row["Netto_EUR_a"]},
         {"Bereich": f"Portfolio ({df_mix['Anteil_Moor_pct']}% Moor)", "CO2_t_a": df_mix["Misch_CO2_t_a"], "Kosten_Primaer_EUR_a": "-", "Kosten_Volk_EUR_a": df_mix["Misch_Kosten_Volk_EUR_a"], "Netto_EUR_a": df_mix["Misch_Netto_EUR_a"]},
     ])
+
+
 with st.expander("📋 Kompakter Gesamtüberblick: Moor, BECCS & Portfolio", expanded=False):
     b130_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b130_df = erstelle_gesamt_projekt_zusammenfassung_df(st.session_state, anteil_moor_pct=b130_anteil)
@@ -2818,6 +3949,8 @@ with st.expander("📋 Kompakter Gesamtüberblick: Moor, BECCS & Portfolio", exp
         mime="text/csv",
         key="b130_gesamtueberblick_csv",
     )
+
+
 def erstelle_10_jahres_portfolio_und_pfade_df(session_state_obj, anteil_moor_pct=50.0, jahre_anzahl=10):
     j_n = float(jahre_anzahl)
     df_u = erstelle_abschluss_uebersicht_df(session_state_obj)
@@ -2852,6 +3985,8 @@ def erstelle_10_jahres_portfolio_und_pfade_df(session_state_obj, anteil_moor_pct
             "Netto_10J_EUR": round(float(df_mix["Misch_Netto_EUR_a"]) * j_n, 2),
         },
     ])
+
+
 with st.expander("⏳ 10-Jahres-Vergleich: Moor, BECCS & Portfolio", expanded=False):
     b132_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b132_df = erstelle_10_jahres_portfolio_und_pfade_df(st.session_state, anteil_moor_pct=b132_anteil, jahre_anzahl=10)
@@ -2863,6 +3998,8 @@ with st.expander("⏳ 10-Jahres-Vergleich: Moor, BECCS & Portfolio", expanded=Fa
         mime="text/csv",
         key="b132_10j_pfade_csv",
     )
+
+
 def berechne_durchschnitt_je_jahr_df(df_10j_pfade, jahre_anzahl=10):
     j_n = max(float(jahre_anzahl), 1.0)
     zeilen = []
@@ -2874,6 +4011,8 @@ def berechne_durchschnitt_je_jahr_df(df_10j_pfade, jahre_anzahl=10):
             "Netto_Avg_EUR_a": round(float(r["Netto_10J_EUR"]) / j_n, 2),
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("📉 Jahresdurchschnitte aus dem 10-Jahres-Vergleich", expanded=False):
     b134_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b134_10j = erstelle_10_jahres_portfolio_und_pfade_df(st.session_state, anteil_moor_pct=b134_anteil, jahre_anzahl=10)
@@ -2886,6 +4025,8 @@ with st.expander("📉 Jahresdurchschnitte aus dem 10-Jahres-Vergleich", expande
         mime="text/csv",
         key="b134_avg_10j_csv",
     )
+
+
 def erstelle_kombinierten_10j_und_durchschnitt_export_df(df_10j_pfade, df_avg_pfade):
     t1 = df_10j_pfade.copy()
     t1.insert(0, "Auswertung", "10-Jahres-Summe")
@@ -2906,6 +4047,8 @@ def erstelle_kombinierten_10j_und_durchschnitt_export_df(df_10j_pfade, df_avg_pf
         "Netto_EUR": t2["Netto_Avg_EUR_a"],
     })
     return pd.concat([t1_norm, t2_norm], ignore_index=True)
+
+
 with st.expander("📤 Kombinierter Export: 10-Jahres-Summen & Jahresdurchschnitte", expanded=False):
     b136_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b136_10j = erstelle_10_jahres_portfolio_und_pfade_df(st.session_state, anteil_moor_pct=b136_anteil, jahre_anzahl=10)
@@ -2919,6 +4062,8 @@ with st.expander("📤 Kombinierter Export: 10-Jahres-Summen & Jahresdurchschnit
         mime="text/csv",
         key="b136_kombi_10j_csv",
     )
+
+
 def erstelle_finales_gesamt_export_paket_json(session_state_obj, anteil_moor_pct=50.0):
     import json
     df_u = erstelle_abschluss_uebersicht_df(session_state_obj)
@@ -2934,6 +4079,8 @@ def erstelle_finales_gesamt_export_paket_json(session_state_obj, anteil_moor_pct
         "szenario_b": session_state_obj.get("b95_szenario_b"),
     }
     return json.dumps(paket, indent=2, ensure_ascii=False)
+
+
 with st.expander("📦 Finales Gesamtpaket (Jahreswerte, 10J-Summen, Durchschnitte & A/B)", expanded=False):
     b138_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b138_json = erstelle_finales_gesamt_export_paket_json(st.session_state, anteil_moor_pct=b138_anteil)
@@ -2945,6 +4092,8 @@ with st.expander("📦 Finales Gesamtpaket (Jahreswerte, 10J-Summen, Durchschnit
         mime="application/json",
         key="b138_final_json_btn",
     )
+
+
 def berechne_10_jahres_co2_anteile_df(df_10j_pfade):
     if df_10j_pfade is None or df_10j_pfade.empty:
         return pd.DataFrame(columns=["Pfad", "CO2_10J_t", "Anteil_an_Einzelpfaden_pct"])
@@ -2964,6 +4113,8 @@ def berechne_10_jahres_co2_anteile_df(df_10j_pfade):
             "Anteil_an_Einzelpfaden_pct": anteil,
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("📊 10-Jahres-CO₂-Anteile im Pfadvergleich (%)", expanded=False):
     b140_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b140_10j = erstelle_10_jahres_portfolio_und_pfade_df(st.session_state, anteil_moor_pct=b140_anteil, jahre_anzahl=10)
@@ -2976,9 +4127,13 @@ with st.expander("📊 10-Jahres-CO₂-Anteile im Pfadvergleich (%)", expanded=F
         mime="text/csv",
         key="b140_co2_anteile_csv",
     )
+
+
 def erstelle_kombinierten_10j_anteile_export_df(df_10j_pfade, df_10j_anteile):
     t_links = df_10j_pfade.merge(df_10j_anteile[["Pfad", "Anteil_an_Einzelpfaden_pct"]], on="Pfad", how="left")
     return t_links.reset_index(drop=True)
+
+
 with st.expander("📤 Kombinierter 10-Jahres-Export inkl. CO₂-Anteilen (CSV)", expanded=False):
     b142_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b142_10j = erstelle_10_jahres_portfolio_und_pfade_df(st.session_state, anteil_moor_pct=b142_anteil, jahre_anzahl=10)
@@ -2992,6 +4147,8 @@ with st.expander("📤 Kombinierter 10-Jahres-Export inkl. CO₂-Anteilen (CSV)"
         mime="text/csv",
         key="b142_kombi_anteile_csv",
     )
+
+
 def berechne_spezifische_10j_kosten_pro_t_co2(df_10j_pfade):
     zeilen = []
     for _, r in df_10j_pfade.iterrows():
@@ -3007,6 +4164,8 @@ def berechne_spezifische_10j_kosten_pro_t_co2(df_10j_pfade):
             "Netto_EUR_pro_t_10J": netto_pro_t,
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("🧮 Spezifische 10-Jahres-Kennzahlen je Tonne CO₂ (€/t)", expanded=False):
     b144_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b144_10j = erstelle_10_jahres_portfolio_und_pfade_df(st.session_state, anteil_moor_pct=b144_anteil, jahre_anzahl=10)
@@ -3019,13 +4178,17 @@ with st.expander("🧮 Spezifische 10-Jahres-Kennzahlen je Tonne CO₂ (€/t)",
         mime="text/csv",
         key="b144_spez_10j_csv",
     )
-    def erstelle_komplett_10j_auswertung_df(session_state_obj, anteil_moor_pct=50.0, jahre_anzahl=10):
+
+
+def erstelle_komplett_10j_auswertung_df(session_state_obj, anteil_moor_pct=50.0, jahre_anzahl=10):
     df_10j = erstelle_10_jahres_portfolio_und_pfade_df(session_state_obj, anteil_moor_pct=anteil_moor_pct, jahre_anzahl=jahre_anzahl)
     df_ant = berechne_10_jahres_co2_anteile_df(df_10j)
     df_spez = berechne_spezifische_10j_kosten_pro_t_co2(df_10j)
     merged = df_10j.merge(df_ant[["Pfad", "Anteil_an_Einzelpfaden_pct"]], on="Pfad", how="left")
     merged = merged.merge(df_spez[["Pfad", "Kosten_Volk_EUR_pro_t_10J", "Netto_EUR_pro_t_10J"]], on="Pfad", how="left")
     return merged.reset_index(drop=True)
+
+
 with st.expander("📋 Komplett-Auswertung 10 Jahre (Summen, CO₂-Anteile & €/t)", expanded=False):
     b146_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b146_df = erstelle_komplett_10j_auswertung_df(st.session_state, anteil_moor_pct=b146_anteil, jahre_anzahl=10)
@@ -3037,6 +4200,8 @@ with st.expander("📋 Komplett-Auswertung 10 Jahre (Summen, CO₂-Anteile & €
         mime="text/csv",
         key="b146_komplett_10j_csv",
     )
+
+
 def ermittle_beste_10j_pfade(df_komplett_10j):
     if df_komplett_10j is None or df_komplett_10j.empty:
         return {"bester_netto_pfad": "-", "bester_netto_eur": 0.0, "bester_co2_pfad": "-", "bester_co2_t": 0.0}
@@ -3050,6 +4215,8 @@ def ermittle_beste_10j_pfade(df_komplett_10j):
         "bester_co2_pfad": str(row_co2["Pfad"]),
         "bester_co2_t": round(float(row_co2["CO2_10J_t"]), 2),
     }
+
+
 with st.expander("🥇 Bestwert-Pfad 10 Jahre (Netto-Ertrag & CO₂-Minderung)", expanded=False):
     b148_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b148_df = erstelle_komplett_10j_auswertung_df(st.session_state, anteil_moor_pct=b148_anteil, jahre_anzahl=10)
@@ -3063,12 +4230,16 @@ with st.expander("🥇 Bestwert-Pfad 10 Jahre (Netto-Ertrag & CO₂-Minderung)",
         label=f"Höchste 10J-CO₂-Wirkung ({b148_best['bester_co2_pfad']})",
         value=f"{b148_best['bester_co2_t']:,.2f} t CO₂",
     )
+
+
 def erstelle_finalen_gesamt_report_df(session_state_obj, anteil_moor_pct=50.0, jahre_anzahl=10):
     df_kombi = erstelle_komplett_10j_auswertung_df(session_state_obj, anteil_moor_pct=anteil_moor_pct, jahre_anzahl=jahre_anzahl).copy()
     best_info = ermittle_beste_10j_pfade(df_kombi)
     df_kombi["Ist_Bester_Netto_10J"] = df_kombi["Pfad"] == best_info["bester_netto_pfad"]
     df_kombi["Ist_Bester_CO2_10J"] = df_kombi["Pfad"] == best_info["bester_co2_pfad"]
     return df_kombi.reset_index(drop=True)
+
+
 with st.expander("🏁 Finaler 10-Jahres-Report inkl. Bestwert-Markierung (CSV)", expanded=False):
     b150_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b150_df = erstelle_finalen_gesamt_report_df(st.session_state, anteil_moor_pct=b150_anteil, jahre_anzahl=10)
@@ -3080,6 +4251,8 @@ with st.expander("🏁 Finaler 10-Jahres-Report inkl. Bestwert-Markierung (CSV)"
         mime="text/csv",
         key="b150_final_report_csv",
     )
+
+
 def erstelle_gesamt_markdown_zusammenfassung(session_state_obj, anteil_moor_pct=50.0, jahre_anzahl=10):
     df_rep = erstelle_finalen_gesamt_report_df(session_state_obj, anteil_moor_pct=anteil_moor_pct, jahre_anzahl=jahre_anzahl)
     best_inf = ermittle_beste_10j_pfade(df_rep)
@@ -3096,6 +4269,8 @@ def erstelle_gesamt_markdown_zusammenfassung(session_state_obj, anteil_moor_pct=
             f"| {r['Pfad']} | {float(r['CO2_10J_t']):,.2f} | {float(r['Kosten_Volk_10J_EUR']):,.2f} | {float(r['Netto_10J_EUR']):,.2f} | {float(r['Kosten_Volk_EUR_pro_t_10J']):,.2f} |"
         )
     return "\n".join(zeilen)
+
+
 with st.expander("📝 Markdown-Zusammenfassung für Bericht & Dokumentation", expanded=False):
     b152_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b152_md = erstelle_gesamt_markdown_zusammenfassung(st.session_state, anteil_moor_pct=b152_anteil, jahre_anzahl=10)
@@ -3107,6 +4282,8 @@ with st.expander("📝 Markdown-Zusammenfassung für Bericht & Dokumentation", e
         mime="text/markdown",
         key="b152_md_download",
     )
+
+
 def berechne_netto_abstand_top2_10j(df_komplett_10j):
     if df_komplett_10j is None or df_komplett_10j.empty or len(df_komplett_10j) < 2:
         return {"bester_pfad": "-", "zweiter_pfad": "-", "abstand_eur": 0.0, "abstand_pct": 0.0}
@@ -3123,6 +4300,8 @@ def berechne_netto_abstand_top2_10j(df_komplett_10j):
         "abstand_eur": diff_eur,
         "abstand_pct": diff_pct,
     }
+
+
 with st.expander("📏 Netto-Abstand Top-1 vs. Top-2 (10-Jahres-Horizont)", expanded=False):
     b154_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b154_df = erstelle_komplett_10j_auswertung_df(st.session_state, anteil_moor_pct=b154_anteil, jahre_anzahl=10)
@@ -3131,6 +4310,8 @@ with st.expander("📏 Netto-Abstand Top-1 vs. Top-2 (10-Jahres-Horizont)", expa
     c154_1.metric("Platz 1 (Netto 10J)", b154_ab["bester_pfad"])
     c154_2.metric("Platz 2 (Netto 10J)", b154_ab["zweiter_pfad"])
     c154_3.metric("Vorsprung Platz 1", f"{b154_ab['abstand_eur']:+,.2f} € ({b154_ab['abstand_pct']:+.2f} %)")
+
+
 def berechne_co2_abstand_top2_10j(df_komplett_10j):
     if df_komplett_10j is None or df_komplett_10j.empty or len(df_komplett_10j) < 2:
         return {"bester_pfad": "-", "zweiter_pfad": "-", "abstand_t": 0.0, "abstand_pct": 0.0}
@@ -3147,6 +4328,8 @@ def berechne_co2_abstand_top2_10j(df_komplett_10j):
         "abstand_t": diff_t,
         "abstand_pct": diff_pct,
     }
+
+
 with st.expander("🌿 CO₂-Abstand Top-1 vs. Top-2 (10-Jahres-Horizont)", expanded=False):
     b156_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b156_df = erstelle_komplett_10j_auswertung_df(st.session_state, anteil_moor_pct=b156_anteil, jahre_anzahl=10)
@@ -3155,6 +4338,8 @@ with st.expander("🌿 CO₂-Abstand Top-1 vs. Top-2 (10-Jahres-Horizont)", expa
     c156_1.metric("Platz 1 (CO₂ 10J)", b156_ab["bester_pfad"])
     c156_2.metric("Platz 2 (CO₂ 10J)", b156_ab["zweiter_pfad"])
     c156_3.metric("Vorsprung Platz 1", f"{b156_ab['abstand_t']:+,.2f} t ({b156_ab['abstand_pct']:+.2f} %)")
+
+
 def erstelle_top2_abstaende_export_df(netto_ab_dict, co2_ab_dict):
     return pd.DataFrame([
         {
@@ -3174,6 +4359,8 @@ def erstelle_top2_abstaende_export_df(netto_ab_dict, co2_ab_dict):
             "Vorsprung_Pct": co2_ab_dict.get("abstand_pct", 0.0),
         },
     ])
+
+
 with st.expander("📤 Export: Top-1 vs. Top-2 Abstände (Netto & CO₂, 10 Jahre)", expanded=False):
     b158_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b158_df_k = erstelle_komplett_10j_auswertung_df(st.session_state, anteil_moor_pct=b158_anteil, jahre_anzahl=10)
@@ -3188,6 +4375,8 @@ with st.expander("📤 Export: Top-1 vs. Top-2 Abstände (Netto & CO₂, 10 Jahr
         mime="text/csv",
         key="b158_top2_csv",
     )
+
+
 def erstelle_10j_ranking_df(df_komplett_10j):
     if df_komplett_10j is None or df_komplett_10j.empty:
         return pd.DataFrame(columns=["Rang_Netto", "Rang_CO2", "Pfad", "Netto_10J_EUR", "CO2_10J_t", "Kosten_Volk_EUR_pro_t_10J"])
@@ -3196,6 +4385,8 @@ def erstelle_10j_ranking_df(df_komplett_10j):
     df_r["Rang_CO2"] = df_r["CO2_10J_t"].rank(ascending=False, method="min").astype(int)
     df_r = df_r.sort_values(["Rang_Netto", "Rang_CO2"]).reset_index(drop=True)
     return df_r[["Rang_Netto", "Rang_CO2", "Pfad", "Netto_10J_EUR", "CO2_10J_t", "Kosten_Volk_EUR_pro_t_10J"]]
+
+
 with st.expander("🏆 10-Jahres-Ranking der Pfade (Netto-Ertrag & CO₂-Wirkung)", expanded=False):
     b160_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b160_df_k = erstelle_komplett_10j_auswertung_df(st.session_state, anteil_moor_pct=b160_anteil, jahre_anzahl=10)
@@ -3208,6 +4399,8 @@ with st.expander("🏆 10-Jahres-Ranking der Pfade (Netto-Ertrag & CO₂-Wirkung
         mime="text/csv",
         key="b160_ranking_10j_csv",
     )
+
+
 def berechne_gewichteten_score_10j(df_komplett_10j, gewicht_netto=0.5, gewicht_co2=0.5):
     if df_komplett_10j is None or df_komplett_10j.empty:
         return pd.DataFrame(columns=["Pfad", "Score_0_100", "Netto_10J_EUR", "CO2_10J_t"])
@@ -3234,6 +4427,8 @@ def berechne_gewichteten_score_10j(df_komplett_10j, gewicht_netto=0.5, gewicht_c
             "CO2_10J_t": round(float(r["CO2_10J_t"]), 2),
         })
     return pd.DataFrame(zeilen).sort_values("Score_0_100", ascending=False).reset_index(drop=True)
+
+
 with st.expander("🎚️ Gewichteter Ziel-Score (Netto-Ertrag vs. CO₂-Wirkung, 10 Jahre)", expanded=False):
     b162_w_netto = st.slider("Gewichtung Netto-Ertrag", min_value=0.0, max_value=1.0, value=0.5, step=0.05, key="b162_gewicht_netto")
     b162_w_co2 = round(1.0 - float(b162_w_netto), 2)
@@ -3249,6 +4444,8 @@ with st.expander("🎚️ Gewichteter Ziel-Score (Netto-Ertrag vs. CO₂-Wirkung
         mime="text/csv",
         key="b162_score_csv",
     )
+
+
 def erstelle_score_sieger_export_df(df_score_10j, df_komplett_10j):
     if df_score_10j is None or df_score_10j.empty:
         return pd.DataFrame(columns=["Pfad", "Score_0_100", "Netto_10J_EUR", "CO2_10J_t", "Kosten_Volk_10J_EUR", "Kosten_Volk_EUR_pro_t_10J"])
@@ -3265,6 +4462,8 @@ def erstelle_score_sieger_export_df(df_score_10j, df_komplett_10j):
         "Kosten_Volk_10J_EUR": round(kv_10j, 2),
         "Kosten_Volk_EUR_pro_t_10J": round(kv_pro_t, 2),
     }])
+
+
 with st.expander("🏅 Score-Sieger & Kennzahlen-Export (10 Jahre)", expanded=False):
     b164_w_netto = float(st.session_state.get("b162_gewicht_netto", 0.5))
     b164_w_co2 = round(1.0 - b164_w_netto, 2)
@@ -3280,6 +4479,8 @@ with st.expander("🏅 Score-Sieger & Kennzahlen-Export (10 Jahre)", expanded=Fa
         mime="text/csv",
         key="b164_score_sieger_csv",
     )
+
+
 def berechne_pfad_differenz_matrix_10j(df_komplett_10j):
     if df_komplett_10j is None or df_komplett_10j.empty:
         return pd.DataFrame(columns=["Pfad", "Netto_10J_EUR", "Diff_Netto_zu_Max_EUR", "CO2_10J_t", "Diff_CO2_zu_Max_t"])
@@ -3297,6 +4498,8 @@ def berechne_pfad_differenz_matrix_10j(df_komplett_10j):
             "Diff_CO2_zu_Max_t": round(c_val - max_co2, 2),
         })
     return pd.DataFrame(zeilen)
+
+
 with st.expander("↔️ Pfad-Abstände zum jeweiligen Maximum (10 Jahre)", expanded=False):
     b166_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b166_df_k = erstelle_komplett_10j_auswertung_df(st.session_state, anteil_moor_pct=b166_anteil, jahre_anzahl=10)
@@ -3309,6 +4512,8 @@ with st.expander("↔️ Pfad-Abstände zum jeweiligen Maximum (10 Jahre)", expa
         mime="text/csv",
         key="b166_max_diff_csv",
     )
+
+
 def ermittle_aktive_top_kennzahlen(session_state_obj, anteil_moor_pct=50.0, gewicht_netto=0.5):
     df_komplett = erstelle_komplett_10j_auswertung_df(
         session_state_obj,
@@ -3334,6 +4539,8 @@ def ermittle_aktive_top_kennzahlen(session_state_obj, anteil_moor_pct=50.0, gewi
         "moor_netto_a": float(m_row["Netto_EUR_a"]) if m_row is not None else 0.0,
         "beccs_netto_a": float(b_row["Netto_EUR_a"]) if b_row is not None else 0.0,
     }
+
+
 def wende_beste_option_hervorhebung_an(optionen, bester_wert):
     if not optionen:
         return []
@@ -3348,6 +4555,8 @@ def wende_beste_option_hervorhebung_an(optionen, bester_wert):
         f"🟢 {opt}" if str(opt) == str(bester_wert) and not str(opt).startswith("🟢 ") else str(opt)
         for opt in optionen
     ]
+
+
 with st.expander("🚀 Direkte Top-Kennzahlen (`tab1`) & Bestwert-Markierung", expanded=False):
     b169_anteil = float(st.session_state.get("b98_moor_anteil", 50))
     b169_w_netto = float(st.session_state.get("b162_gewicht_netto", 0.5))
@@ -3377,5 +4586,3 @@ with st.expander("🚀 Direkte Top-Kennzahlen (`tab1`) & Bestwert-Markierung", e
         index=0,
         key="b169_pfad_select_best",
     )
-
-    
