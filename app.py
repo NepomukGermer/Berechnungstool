@@ -1,4 +1,3 @@
-import base64
 import streamlit as st
 import plotly.graph_objects as go
 
@@ -109,14 +108,16 @@ def apply_custom_design():
             position: relative;
             background: #0f172a;
         }
-        .hover-img-box img {
+        .hover-img-box img,
+        .hover-img-box svg {
             width: 100%;
             height: 100%;
             object-fit: cover;
             display: block;
             transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
         }
-        .hover-img-card:hover .hover-img-box img {
+        .hover-img-card:hover .hover-img-box img,
+        .hover-img-card:hover .hover-img-box svg {
             transform: scale(1.07);
         }
         .hover-img-caption {
@@ -155,51 +156,48 @@ def apply_custom_design():
     )
 
 
-def _svg_data_uri(title: str, subtitle: str, c1: str, c2: str, emoji: str) -> str:
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320">
-  <defs>
-    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="{c1}"/>
-      <stop offset="100%" stop-color="{c2}"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="320" fill="url(#g)"/>
-  <circle cx="540" cy="70" r="95" fill="#ffffff" fill-opacity="0.10"/>
-  <circle cx="95" cy="275" r="120" fill="#ffffff" fill-opacity="0.08"/>
-  <text x="36" y="86" font-size="44">{emoji}</text>
-  <text x="36" y="156" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="800">{title}</text>
-  <text x="36" y="196" fill="#e2e8f0" font-family="system-ui, -apple-system, sans-serif" font-size="18">{subtitle}</text>
-  <rect x="36" y="232" width="168" height="34" rx="17" fill="#ffffff" fill-opacity="0.18"/>
-  <text x="54" y="254" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700">Hover zum Zoomen</text>
-</svg>"""
-    b64 = base64.b64encode(svg.encode("utf-8")).decode("ascii")
-    return f"data:image/svg+xml;base64,{b64}"
-
-
-# Optional kannst du hier eigene Bild-URLs oder lokale Pfade hinterlegen;
-# falls leer/nicht gesetzt, greift automatisch die passende SVG-Visualisierung.
-BILD_QUELLEN = {
-    "moor_start": _svg_data_uri("Moor & Klimaschutz", "Wiedervernässung, CO₂-Bindung & Paludikultur", "#065f46", "#1d4ed8", "🌿"),
-    "Nasswiese": _svg_data_uri("Nasswiese", "Feuchtgrünland, Biodiversität & Biomasse", "#15803d", "#0284c7", "🌾"),
-    "Tierhaltung": _svg_data_uri("Extensive Tierhaltung", "Wasserbüffel, Robustrinder & Wildgatter", "#78350f", "#047857", "🐃"),
-    "Seggen": _svg_data_uri("Seggen-Paludikultur", "Nasse Seggenbestände & stoffliche Nutzung", "#0f766e", "#1e40af", "🌱"),
-    "Torfmoos": _svg_data_uri("Torfmoos (Sphagnum)", "Substratrohstoff & Hochmoor-Renaturierung", "#047857", "#0369a1", "💧"),
-    "Paludi-PV": _svg_data_uri("Paludi-Photovoltaik", "Solarstrom + nasse Flächennutzung kombiniert", "#1e3a8a", "#0d9488", "☀️"),
-    "Rohrglanzgras": _svg_data_uri("Rohrglanzgras", "Sommer- oder Wintermahd & Veredelung", "#166534", "#2563eb", "🌿"),
-    "Schwarzerle": _svg_data_uri("Schwarzerle", "Lang- oder Kurzumtrieb auf nassen Böden", "#14532d", "#334155", "🌳"),
-    "Schilf": _svg_data_uri("Schilf (Phragmites)", "Dachreed, Dämmstoffe & energetische Pfade", "#0f766e", "#1d4ed8", "🌾"),
-    "Rohrkolben": _svg_data_uri("Rohrkolben (Typha)", "Hohe Wasserstände & vielseitige Biomasse", "#1e40af", "#059669", "🪴"),
-    "Konventionelles Grünland / Acker": _svg_data_uri("Ausgangsfläche", "Konventionelle Nutzung vs. Wiedervernässung", "#475569", "#64748b", "🚜"),
-    "beccs_anlage": _svg_data_uri("BECCS-Technologie", "Biomasse, CO₂-Abscheidung & Speicherung", "#0f172a", "#2563eb", "⚡"),
+BILD_DATEN = {
+    "moor_start": ("Moor & Klimaschutz", "Wiedervernässung, CO₂-Bindung & Paludikultur", "#065f46", "#1d4ed8", "🌿"),
+    "Nasswiese": ("Nasswiese", "Feuchtgrünland, Biodiversität & Biomasse", "#15803d", "#0284c7", "🌾"),
+    "Tierhaltung": ("Extensive Tierhaltung", "Wasserbüffel, Robustrinder & Wildgatter", "#78350f", "#047857", "🐃"),
+    "Seggen": ("Seggen-Paludikultur", "Nasse Seggenbestände & stoffliche Nutzung", "#0f766e", "#1e40af", "🌱"),
+    "Torfmoos": ("Torfmoos (Sphagnum)", "Substratrohstoff & Hochmoor-Renaturierung", "#047857", "#0369a1", "💧"),
+    "Paludi-PV": ("Paludi-Photovoltaik", "Solarstrom + nasse Flächennutzung kombiniert", "#1e3a8a", "#0d9488", "☀️"),
+    "Rohrglanzgras": ("Rohrglanzgras", "Sommer- oder Wintermahd & Veredelung", "#166534", "#2563eb", "🌿"),
+    "Schwarzerle": ("Schwarzerle", "Lang- oder Kurzumtrieb auf nassen Böden", "#14532d", "#334155", "🌳"),
+    "Schilf": ("Schilf (Phragmites)", "Dachreed, Dämmstoffe & energetische Pfade", "#0f766e", "#1d4ed8", "🌾"),
+    "Rohrkolben": ("Rohrkolben (Typha)", "Hohe Wasserstände & vielseitige Biomasse", "#1e40af", "#059669", "🪴"),
+    "Konventionelles Grünland / Acker": ("Ausgangsfläche", "Konventionelle Nutzung vs. Wiedervernässung", "#475569", "#64748b", "🚜"),
+    "beccs_anlage": ("BECCS-Technologie", "Biomasse, CO₂-Abscheidung & Speicherung", "#0f172a", "#2563eb", "⚡"),
 }
 
 
 def render_hover_bild(schluessel: str, titel: str, untertitel: str = "", extra_url: str | None = None):
-    src = extra_url or BILD_QUELLEN.get(schluessel) or BILD_QUELLEN["moor_start"]
+    svg_titel, svg_sub, c1, c2, emoji = BILD_DATEN.get(schluessel, BILD_DATEN["moor_start"])
+    grad_id = f"grad_{abs(hash(schluessel))}"
     sub_html = f'<p class="hover-img-sub">{untertitel}</p>' if untertitel else ""
+
+    if extra_url and extra_url.startswith("http"):
+        medien_html = f'<img src="{extra_url}" alt="{titel}" style="width:100%; height:100%; object-fit:cover;"/>'
+    else:
+        medien_html = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" '
+            f'preserveAspectRatio="xMidYMid slice" style="width:100%; height:100%; display:block;">'
+            f'<defs><linearGradient id="{grad_id}" x1="0%" y1="0%" x2="100%" y2="100%">'
+            f'<stop offset="0%" stop-color="{c1}"/><stop offset="100%" stop-color="{c2}"/>'
+            f'</linearGradient></defs>'
+            f'<rect width="640" height="320" fill="url(#{grad_id})"/>'
+            f'<circle cx="540" cy="70" r="95" fill="#ffffff" fill-opacity="0.10"/>'
+            f'<circle cx="95" cy="275" r="120" fill="#ffffff" fill-opacity="0.08"/>'
+            f'<text x="36" y="84" font-size="42">{emoji}</text>'
+            f'<text x="36" y="152" fill="#ffffff" font-family="sans-serif" font-size="28" font-weight="800">{svg_titel}</text>'
+            f'<text x="36" y="190" fill="#e2e8f0" font-family="sans-serif" font-size="17">{svg_sub}</text>'
+            f'</svg>'
+        )
+
     html = (
         f'<div class="hover-img-card">'
-        f'<div class="hover-img-box"><img src="{src}" alt="{titel}"/></div>'
+        f'<div class="hover-img-box">{medien_html}</div>'
         f'<div class="hover-img-caption"><p class="hover-img-title">{titel}</p>{sub_html}</div>'
         f'</div>'
     )
