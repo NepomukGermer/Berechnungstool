@@ -2230,7 +2230,7 @@ KULTUR_CO2_FAKTOREN_T_HA = {
 
 
 def berechne_kultur_co2_und_vermeidungskosten(kultur_name, flaechen_groesse, moor_typ, vorher_nutzung, kosten_bauer_a, kosten_volk_a):
-    basis_co2 = KULTUR_CO2_FAKTOREN_T_HA.get(kultur_name, {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 22}
+    basis_co2 = KULTUR_CO2_FAKTOREN_T_HA.get(kultur_name, {"Hochmoor": 28.0, "Niedermoor": 24.0, "Weiß ich nicht": 22})
 vorher_mult = 1.15 if vorher_nutzung == "Ackerland" else 1.0
 co2_gesamt_t = max(0.0, float(flaechen_groesse) * float(basis_co2) * float(vorher_mult))
 vk_bauer_t = (float(kosten_bauer_a) / co2_gesamt_t) if co2_gesamt_t > 0 else 0.0
