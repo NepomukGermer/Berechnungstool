@@ -377,7 +377,7 @@ with tab1:
             torfmoos_etab_opts = ["Ansaat", "Anpflanzung"]
             etab_tmp = st.radio("Wie erfolgt die Etablierung bei Torfmoos? (Spontane Sukzession entfällt)", torfmoos_etab_opts, index=torfmoos_etab_opts.index(etablierungs_art) if etablierungs_art in torfmoos_etab_opts else 0, key="input_torfmoos_etab")
             standort_opts = list(TORFMOOS_STANDORTE.keys())
-          st.markdown("---")
+            st.markdown("---")
         if st.button("Weiter →", type="primary", key="btn_weiter_1"):
             st.session_state.moor_ertrag_val = ertrag_tmp
             st.session_state.moor_bewirtschaftung_val = bew_tmp
