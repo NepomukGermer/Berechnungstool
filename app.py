@@ -75,7 +75,7 @@ def get_theme_palette(dark: bool) -> dict:
         "step_done_border": "#38bdf8",
         "step_done_num": "#0369a1",
         "best_fg": "#dcfce7",
-        "best_star": "#4ade80",
+        "best_star": "#16a34a",
         "best_radio_text": "#15803d",
         "best_bg": "#15803d",
         "best_border": "#22c55e",
@@ -140,6 +140,16 @@ def apply_custom_design(p: dict):
         [data-testid="stRadio"] div[role="radiogroup"] label span {{
             color: {p["label_text"]} !important;
             opacity: 1 !important;
+        }}
+
+        /* Grüner Stern + Hervorhebung für die beste Radio-Option im Tag- und Nachtmodus */
+        [data-testid="stRadio"] div[role="radiogroup"] label:has(p:first-letter) {{
+            transition: color 0.2s ease;
+        }}
+        [data-testid="stRadio"] div[role="radiogroup"] label p {{
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 4px !important;
         }}
 
         .auswahl-info-bar {{
@@ -558,6 +568,8 @@ def beste_option_ermitteln(optionen, bewertungs_fn):
 
 
 def format_radio_option(opt, beste_opt, aktiv):
+    if aktiv and beste_opt is not None and opt == beste_opt:
+        return f":green[★] **{opt}**"
     return str(opt)
 
 
