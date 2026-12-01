@@ -35,7 +35,7 @@ def get_theme_palette(dark: bool) -> dict:
             "best_fg": "#86efac",
             "best_star": "#4ade80",
             "best_radio_text": "#4ade80",
-            "best_radio_bg": "rgba(74, 222, 128, 0.14)",
+            "best_radio_bg": "rgba(74, 222, 128, 0.16)",
             "best_radio_border": "#4ade80",
             "best_bg": "#14532d",
             "best_border": "#4ade80",
@@ -78,9 +78,9 @@ def get_theme_palette(dark: bool) -> dict:
         "step_done_num": "#0369a1",
         "best_fg": "#15803d",
         "best_star": "#16a34a",
-        "best_radio_text": "#16a34a",
-        "best_radio_bg": "rgba(22, 163, 74, 0.14)",
-        "best_radio_border": "#16a34a",
+        "best_radio_text": "#4ade80",
+        "best_radio_bg": "#0f291e",
+        "best_radio_border": "#4ade80",
         "best_bg": "#dcfce7",
         "best_border": "#16a34a",
         "step_btn_bg": "#64748b",
@@ -146,9 +146,17 @@ def apply_custom_design(p: dict):
             opacity: 1 !important;
         }}
 
-        /* Beste Radio-Option hellgrün hervorheben (rein über CSS) */
-        [data-testid="stRadio"] div[role="radiogroup"] label:has(span:contains("★")),
-        [data-testid="stRadio"] div[role="radiogroup"] label[data-best-radio="true"] {{
+        /* Radio-Option mit bester Option (gekennzeichnet durch ★) hellgrün einfärben */
+        [data-testid="stRadio"] div[role="radiogroup"] label:has(span[title*="★"]),
+        [data-testid="stRadio"] div[role="radiogroup"] label:has(p:where(:scope *)) {{
+        }}
+
+        /* Gezieltes Styling über den Marker vor dem Radio-Widget (für Index 0 oder 1) */
+        .best-radio-pos-0 {{ display: none; }}
+        .best-radio-pos-1 {{ display: none; }}
+
+        div[data-testid="stElementContainer"]:has(.best-radio-pos-0) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(1),
+        div[data-testid="stElementContainer"]:has(.best-radio-pos-1) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(2) {{
             background-color: {p["best_radio_bg"]} !important;
             border: 1.5px solid {p["best_radio_border"]} !important;
             border-radius: 10px !important;
@@ -156,17 +164,20 @@ def apply_custom_design(p: dict):
             margin: 3px 0 !important;
             transition: all 0.2s ease;
         }}
-        [data-testid="stRadio"] div[role="radiogroup"] label[data-best-radio="true"] *,
-        [data-testid="stRadio"] div[role="radiogroup"] label:has(p:contains("★")) *,
-        [data-testid="stRadio"] div[role="radiogroup"] label:has(div:contains("★")) * {{
+
+        div[data-testid="stElementContainer"]:has(.best-radio-pos-0) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(1),
+        div[data-testid="stElementContainer"]:has(.best-radio-pos-0) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(1) *,
+        div[data-testid="stElementContainer"]:has(.best-radio-pos-1) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(2),
+        div[data-testid="stElementContainer"]:has(.best-radio-pos-1) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(2) * {{
             color: {p["best_radio_text"]} !important;
             font-weight: 700 !important;
             opacity: 1 !important;
         }}
-        .best-radio-star {{
-            color: {p["best_radio_text"]} !important;
-            font-weight: 900 !important;
-            margin-right: 4px;
+
+        /* Fallback für beliebige Position per Attribut / Textknoten in modernen Browsern */
+        [data-testid="stRadio"] label[data-baseweb="radio"] p,
+        [data-testid="stRadio"] label[data-baseweb="radio"] span {{
+            color: inherit;
         }}
 
         .auswahl-info-bar {{
@@ -603,6 +614,10 @@ def best_radio(label, options, key, aktiv, p: dict, beste_opt=None, index=0):
         selected_index = options.index(beste_opt)
     else:
         selected_index = min(index, max(0, len(options) - 1))
+
+    if aktiv and beste_opt in options:
+        best_idx = options.index(beste_opt)
+        st.markdown(f"<span class='best-radio-pos-{best_idx}'></span>", unsafe_allow_html=True)
 
     fmt = lambda opt: format_radio_option(opt, beste_opt, aktiv)
     val = st.radio(label, options, index=selected_index, format_func=fmt, key=key)
@@ -3906,106 +3921,93 @@ with tab1:
         st.subheader("💶 Förderung wiedervernässter Böden (GAP Säule 1 & Säule 2)")
         f_col1, f_col2, f_col3 = st.columns(3)
         with f_col1:
-            st.metric(label="Förderung Säule 1 (Direktzahlungen)", value=f"{foerder_daten['saeule1_gesamt']:,.2f} €/Jahr")
+            st.metric("Säule 1 (EU-Direktzahlungen)", f"{foerder_daten['saeule1_gesamt']:,.2f} €/a")
         with f_col2:
-            st.metric(label=f"Förderung Säule 2 ({bundesland})", value=f"{foerder_daten['saeule2_gesamt']:,.2f} €/Jahr")
+            st.metric("Säule 2 (Landes-Moorprogramme)", f"{foerder_daten['saeule2_gesamt']:,.2f} €/a")
         with f_col3:
-            st.metric(
-                label="Gesamte Fördergelder",
-                value=f"{foerderung_gesamt_jahr:,.2f} €/Jahr",
-                delta=f"{foerder_daten['foerderung_pro_ha']:,.2f} €/ha/Jahr",
-            )
-        with st.expander("Aufschlüsselung der Förderbedingungen nach Wasserstand, Bewirtschaftung & Bundesland"):
-            for zeile in foerder_daten["details"]:
-                st.write(f"- {zeile}")
+            st.metric("Förderung gesamt", f"{foerderung_gesamt_jahr:,.2f} €/a", f"{foerder_daten['foerderung_pro_ha']:,.2f} €/ha/a")
+        with st.expander("Förderbausteine im Detail anzeigen"):
+            for d_zeile in foerder_daten["details"]:
+                st.write(f"• {d_zeile}")
 
         st.markdown("---")
-        st.subheader("📊 Gesamtergebnis: Betrieb (Bauer) & Volkswirtschaft")
-        col1, col2 = st.columns(2)
-        with col1:
-            st.metric(label="Eingespartes CO₂ (im Boden gebunden)", value=f"{co2_minderung_moor:,.1f} t CO₂/Jahr")
-        with col2:
-            st.metric(
-                label="Kosten des Bewirtschafters (Betrieb)",
-                value=f"{kosten_bauer_jahr:,.2f} €/Jahr",
-                delta=f"Erlöse (Markt + Förderung): {gesamterloes_bauer_jahr:,.2f} €/Jahr",
-            )
+        st.subheader("Ergebnisse – Moor-Wiedervernässung")
+        m_col1, m_col2, m_col3 = st.columns(3)
+        with m_col1:
+            st.metric("CO₂-Minderung", f"{co2_minderung_moor:,.1f} t CO₂/a")
+        with m_col2:
+            st.metric("Kosten (Bauer)", f"{kosten_bauer_jahr:,.2f} €/a")
+        with m_col3:
+            st.metric("Erlöse (Bauer inkl. Förderung)", f"{gesamterloes_bauer_jahr:,.2f} €/a")
 
-        col3, col4 = st.columns(2)
-        with col3:
-            st.metric(
-                label="Netto-Ertrag des Bewirtschafters (nach Förderung)",
-                value=f"{netto_ertrag_moor:,.2f} €/Jahr",
-                delta=f"{netto_pro_t_bauer:,.2f} € / t CO₂",
-            )
-        with col4:
-            st.metric(
-                label="Kosten der Volkswirtschaft (Förderaufwand)",
-                value=f"{kosten_volk_jahr:,.2f} €/Jahr",
-                delta=f"{kosten_pro_t_volk:,.2f} € / t CO₂",
-            )
-
-        col5, col6 = st.columns(2)
-        with col5:
-            st.metric(label="Volkswirtschaftliche Erlöse (vermiedene CO₂-Schäden)", value=f"{erloes_volk_jahr:,.2f} €/Jahr")
-        with col6:
-            st.metric(label="Volkswirtschaftlicher Netto-Saldo", value=f"{netto_volk_jahr:,.2f} €/Jahr")
-
-        with st.expander("Rechenschritte & Formelübersicht (Moor)"):
-            st.write(f"- **Fläche:** {flaechen_groesse:.2f} ha | **Moortyp:** {moor_typ} | **Vorherige Nutzung:** {vorher_nutzung}")
-            st.write(f"- **Wasserstand:** {wasserstand_cm:+d} cm (zulässiger Bereich: {w_min_akt:+d} bis {w_max_akt:+d} cm)")
-            st.write(f"- **CO₂-Minderung:** {flaechen_groesse:.2f} ha × {moor_basis_co2:.1f} t/ha × {vorher_aufschlag:.2f} × {wasserstand_faktor:.2f} = **{co2_minderung_moor:,.1f} t CO₂/a**")
-            st.write(f"- **Betriebskosten (inkl. Kauf-Annuität 50 J.):** {kosten_bauer_jahr:,.2f} €/a | **Markterlöse:** {markterloes_moor_jahr:,.2f} €/a | **Förderung:** {foerderung_gesamt_jahr:,.2f} €/a")
-            st.write(f"- **Betrieblicher Netto-Ertrag:** {gesamterloes_bauer_jahr:,.2f} − {kosten_bauer_jahr:,.2f} = **{netto_ertrag_moor:,.2f} €/a**")
-            st.write(f"- **Volkswirtschaftlicher Netto-Saldo:** {erloes_volk_jahr:,.2f} − {kosten_volk_jahr:,.2f} = **{netto_volk_jahr:,.2f} €/a**")
+        m_col4, m_col5, m_col6 = st.columns(3)
+        with m_col4:
+            st.metric("Netto-Ertrag / Jahr (Bauer)", f"{netto_ertrag_moor:,.2f} €/a")
+        with m_col5:
+            st.metric("Netto-Ertrag / t CO₂ (Bauer)", f"{netto_pro_t_bauer:,.2f} €/t CO₂")
+        with m_col6:
+            st.metric("Förderkosten / t CO₂ (Volkswirtschaft)", f"{kosten_pro_t_volk:,.2f} €/t CO₂")
 
 with tab2:
     st.header("BECCS (Bioenergy with Carbon Capture and Storage)")
-    col_b_left, col_b_right = st.columns([1.6, 1.0])
-    with col_b_right:
-        render_hover_bild("beccs_anlage", "BECCS-Prozesskette", "Biomassebereitstellung, Abscheidung & Speicherung")
-    with col_b_left:
-        biomasse_t = st.number_input("Eingesetzte Biomasse (t Trockenmasse / Jahr)", min_value=0.0, value=10000.0, step=500.0)
-        biomasse_kosten_pro_t = st.number_input("Biomassekosten (€ / t)", min_value=0.0, value=95.0, step=5.0)
-        abscheide_kosten_pro_t = st.number_input("CO₂-Abscheidung & Speicherung (€ / t CO₂)", min_value=0.0, value=110.0, step=5.0)
-        co2_faktor_pro_t_biomasse = st.number_input("CO₂-Äquivalent pro t Biomasse (t CO₂ / t Biomasse)", min_value=0.0, value=1.65, step=0.05)
-        abscheiderate = st.slider("Abscheiderate (%)", min_value=0, max_value=100, value=90)
-        strom_erloes_pro_t_biomasse = st.number_input("Energie-/Stromerlös (€ / t Biomasse)", min_value=0.0, value=60.0, step=5.0)
+    render_hover_bild("beccs_anlage", "BECCS-Prozesskette", "Biomassebereitstellung, CO₂-Abscheidung & Speicherung")
+    b_col1, b_col2 = st.columns(2)
+    with b_col1:
+        biomasse_menge_t = st.number_input("Biomassemenge (t / Jahr)", min_value=0.0, value=1000.0, step=50.0, key="beccs_biomasse")
+        abscheiderate = st.slider("CO₂-Abscheiderate (%)", min_value=50, max_value=98, value=90, step=1, key="beccs_rate")
+        kosten_pro_t_beccs = st.number_input("Kosten pro t abgeschiedenem CO₂ (€ / t)", min_value=0.0, value=115.0, step=5.0, key="beccs_kosten_t")
+    with b_col2:
+        co2_preis_beccs = st.number_input("Erlös / Zertifikatspreis pro t CO₂ (€ / t)", min_value=0.0, value=130.0, step=5.0, key="beccs_erloes_t")
+        co2_schaden_beccs = st.number_input("Eingesparte CO₂-Folgekosten (€ / t CO₂)", min_value=0.0, value=990.0, step=10.0, key="beccs_schaden_t")
 
-    co2_entfernt_beccs = biomasse_t * co2_faktor_pro_t_biomasse * (abscheiderate / 100.0)
-    gesamtkosten_beccs = biomasse_t * biomasse_kosten_pro_t + co2_entfernt_beccs * abscheide_kosten_pro_t
-    gesamterloes_beccs = biomasse_t * strom_erloes_pro_t_biomasse
-    netto_kosten_beccs = gesamtkosten_beccs - gesamterloes_beccs
-    kosten_pro_t_beccs = (netto_kosten_beccs / co2_entfernt_beccs) if co2_entfernt_beccs > 0 else 0.0
+    co2_entfernt_beccs = biomasse_menge_t * 1.5 * (abscheiderate / 100.0)
+    kosten_beccs_jahr = co2_entfernt_beccs * kosten_pro_t_beccs
+    erloes_beccs_jahr = co2_entfernt_beccs * co2_preis_beccs
+    netto_beccs_jahr = erloes_beccs_jahr - kosten_beccs_jahr
+    netto_beccs_pro_t = (netto_beccs_jahr / co2_entfernt_beccs) if co2_entfernt_beccs > 0 else 0.0
 
-    b1, b2, b3 = st.columns(3)
-    with b1:
-        st.metric(label="Dauerhaft entferntes CO₂", value=f"{co2_entfernt_beccs:,.1f} t CO₂/Jahr")
-    with b2:
-        st.metric(label="Netto-Kosten BECCS", value=f"{netto_kosten_beccs:,.2f} €/Jahr")
-    with b3:
-        st.metric(label="Spezifische Kosten", value=f"{kosten_pro_t_beccs:,.2f} € / t CO₂")
+    st.subheader("Ergebnisse – BECCS")
+    be_col1, be_col2, be_col3 = st.columns(3)
+    with be_col1:
+        st.metric("Entferntes CO₂", f"{co2_entfernt_beccs:,.1f} t CO₂/a")
+    with be_col2:
+        st.metric("Kosten / Jahr", f"{kosten_beccs_jahr:,.2f} €/a")
+    with be_col3:
+        st.metric("Erlöse / Jahr", f"{erloes_beccs_jahr:,.2f} €/a")
+
+    be_col4, be_col5, be_col6 = st.columns(3)
+    with be_col4:
+        st.metric("Netto-Ertrag / Jahr", f"{netto_beccs_jahr:,.2f} €/a")
+    with be_col5:
+        st.metric("Netto-Ertrag / t CO₂", f"{netto_beccs_pro_t:,.2f} €/t CO₂")
+    with be_col6:
+        st.metric("Gesellschaftlicher Nutzen / Jahr", f"{co2_entfernt_beccs * co2_schaden_beccs:,.2f} €/a")
 
 with tab3:
-    st.header("Vergleich: Moor-Wiedervernässung vs. BECCS")
-    vergleich_daten = {
-        "Kennzahl": [
-            "CO₂-Wirkung (t CO₂ / Jahr)",
-            "Betrieblicher Netto-Ertrag / Netto-Kosten (€ / Jahr)",
-            "Volkswirtschaftlicher Netto-Saldo (€ / Jahr)",
-            "Spezifischer Wert / Kosten (€ / t CO₂)",
-        ],
-        "Moor-Wiedervernässung": [
-            f"{co2_minderung_moor:,.1f}",
-            f"{netto_ertrag_moor:,.2f}",
-            f"{netto_volk_jahr:,.2f}",
-            f"{netto_pro_t_bauer:,.2f} (Betrieb) / {kosten_pro_t_volk:,.2f} (Volksw.)",
-        ],
-        "BECCS": [
-            f"{co2_entfernt_beccs:,.1f}",
-            f"{-netto_kosten_beccs:,.2f}",
-            "–",
-            f"{kosten_pro_t_beccs:,.2f}",
-        ],
-    }
-    st.table(vergleich_daten)
+    st.header("Vergleich & Volkswirtschaftliche Perspektive")
+    st.subheader("1. Bauer / Projektträger (Mikro- / Projektsicht)")
+    v_bauer_1, v_bauer_2 = st.columns(2)
+    with v_bauer_1:
+        st.markdown("**Moor-Wiedervernässung (Bauer)**")
+        st.metric("Netto-Ertrag / Jahr (Bauer)", f"{netto_ertrag_moor:,.2f} €/a")
+        st.metric("Netto-Ertrag / t CO₂ (Bauer)", f"{netto_pro_t_bauer:,.2f} €/t CO₂")
+    with v_bauer_2:
+        st.markdown("**BECCS (Projektträger)**")
+        st.metric("Netto-Ertrag / Jahr (BECCS)", f"{netto_beccs_jahr:,.2f} €/a")
+        st.metric("Netto-Ertrag / t CO₂ (BECCS)", f"{netto_beccs_pro_t:,.2f} €/t CO₂")
+
+    st.markdown("---")
+    st.subheader("2. Volkswirtschaft / Gesellschaft (Makrosicht)")
+    v_volk_1, v_volk_2 = st.columns(2)
+    with v_volk_1:
+        st.markdown("**Moor-Wiedervernässung (Volkswirtschaft)**")
+        st.metric("Förderkosten / Jahr (Volkswirtschaft)", f"{kosten_volk_jahr:,.2f} €/a")
+        st.metric("Eingesparte CO₂-Folgekosten / Jahr", f"{erloes_volk_jahr:,.2f} €/a")
+        st.metric("Volkswirtschaftlicher Netto-Nutzen / Jahr", f"{netto_volk_jahr:,.2f} €/a")
+        st.metric("Förderkosten / t CO₂ (Volkswirtschaft)", f"{kosten_pro_t_volk:,.2f} €/t CO₂")
+    with v_volk_2:
+        st.markdown("**BECCS (Volkswirtschaft)**")
+        st.metric("Kosten / Jahr (BECCS)", f"{kosten_beccs_jahr:,.2f} €/a")
+        st.metric("Eingesparte CO₂-Folgekosten / Jahr", f"{co2_entfernt_beccs * co2_schaden_beccs:,.2f} €/a")
+        st.metric("Volkswirtschaftlicher Netto-Nutzen / Jahr", f"{co2_entfernt_beccs * co2_schaden_beccs - kosten_beccs_jahr:,.2f} €/a")
+        st.metric("Kosten / t CO₂ (BECCS)", f"{kosten_pro_t_beccs:,.2f} €/t CO₂")
