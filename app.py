@@ -78,9 +78,9 @@ def get_theme_palette(dark: bool) -> dict:
         "step_done_num": "#0369a1",
         "best_fg": "#15803d",
         "best_star": "#16a34a",
-        "best_radio_text": "#4ade80",
-        "best_radio_bg": "#0f291e",
-        "best_radio_border": "#4ade80",
+        "best_radio_text": "#15803d",
+        "best_radio_bg": "#dcfce7",
+        "best_radio_border": "#16a34a",
         "best_bg": "#dcfce7",
         "best_border": "#16a34a",
         "step_btn_bg": "#64748b",
@@ -146,40 +146,6 @@ def apply_custom_design(p: dict):
             opacity: 1 !important;
         }}
 
-        /* Radio-Option mit bester Option (gekennzeichnet durch ★) hellgrün einfärben */
-        [data-testid="stRadio"] div[role="radiogroup"] label:has(span[title*="★"]),
-        [data-testid="stRadio"] div[role="radiogroup"] label:has(p:where(:scope *)) {{
-        }}
-
-        /* Gezieltes Styling über den Marker vor dem Radio-Widget (für Index 0 oder 1) */
-        .best-radio-pos-0 {{ display: none; }}
-        .best-radio-pos-1 {{ display: none; }}
-
-        div[data-testid="stElementContainer"]:has(.best-radio-pos-0) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(1),
-        div[data-testid="stElementContainer"]:has(.best-radio-pos-1) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(2) {{
-            background-color: {p["best_radio_bg"]} !important;
-            border: 1.5px solid {p["best_radio_border"]} !important;
-            border-radius: 10px !important;
-            padding: 6px 12px !important;
-            margin: 3px 0 !important;
-            transition: all 0.2s ease;
-        }}
-
-        div[data-testid="stElementContainer"]:has(.best-radio-pos-0) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(1),
-        div[data-testid="stElementContainer"]:has(.best-radio-pos-0) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(1) *,
-        div[data-testid="stElementContainer"]:has(.best-radio-pos-1) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(2),
-        div[data-testid="stElementContainer"]:has(.best-radio-pos-1) + div[data-testid="stElementContainer"] [data-testid="stRadio"] div[role="radiogroup"] > label:nth-of-type(2) * {{
-            color: {p["best_radio_text"]} !important;
-            font-weight: 700 !important;
-            opacity: 1 !important;
-        }}
-
-        /* Fallback für beliebige Position per Attribut / Textknoten in modernen Browsern */
-        [data-testid="stRadio"] label[data-baseweb="radio"] p,
-        [data-testid="stRadio"] label[data-baseweb="radio"] span {{
-            color: inherit;
-        }}
-
         .auswahl-info-bar {{
             background-color: {p["alert_info_bg"]} !important;
             border: 1.5px solid {p["alert_info_border"]} !important;
@@ -192,22 +158,6 @@ def apply_custom_design(p: dict):
         }}
         .auswahl-info-bar * {{
             color: {p["alert_info_text"]} !important;
-            opacity: 1 !important;
-        }}
-
-        .best-select-marker {{
-            display: none;
-        }}
-        div[data-testid="stElementContainer"]:has(.best-select-marker) + div[data-testid="stElementContainer"] [data-testid="stSelectbox"] div[data-baseweb="select"] > div {{
-            background-color: {p["best_bg"]} !important;
-            border: 1.5px solid {p["best_border"]} !important;
-        }}
-        div[data-testid="stElementContainer"]:has(.best-select-marker) + div[data-testid="stElementContainer"] [data-testid="stSelectbox"] div[data-baseweb="select"] span,
-        div[data-testid="stElementContainer"]:has(.best-select-marker) + div[data-testid="stElementContainer"] [data-testid="stSelectbox"] div[data-baseweb="select"] div,
-        div[data-testid="stElementContainer"]:has(.best-select-marker) + div[data-testid="stElementContainer"] [data-testid="stSelectbox"] svg {{
-            color: {p["best_fg"]} !important;
-            fill: {p["best_fg"]} !important;
-            font-weight: 700 !important;
             opacity: 1 !important;
         }}
 
@@ -280,17 +230,17 @@ def apply_custom_design(p: dict):
         .green-opt-hint {{
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 7px;
             background-color: {p["best_radio_bg"]} !important;
-            border: 1.5px solid {p["best_radio_text"]} !important;
+            border: 2px solid {p["best_radio_text"]} !important;
             color: {p["best_radio_text"]} !important;
-            padding: 4px 11px !important;
+            padding: 5px 12px !important;
             border-radius: 8px !important;
-            font-size: 0.86rem !important;
-            font-weight: 700 !important;
+            font-size: 0.88rem !important;
+            font-weight: 800 !important;
             line-height: 1.35 !important;
             margin-top: 0.25rem !important;
-            margin-bottom: 0.85rem !important;
+            margin-bottom: 0.9rem !important;
             opacity: 1 !important;
         }}
         .green-star-icon {{
@@ -597,14 +547,14 @@ def beste_option_ermitteln(optionen, bewertungs_fn):
 
 def format_radio_option(opt, beste_opt, aktiv):
     if aktiv and beste_opt is not None and opt == beste_opt:
-        return f"★ {opt}"
+        return f"🟢 ★ {opt}"
     return str(opt)
 
 
 def render_kleinen_gruenen_hinweis(beste_opt, aktiv, p: dict):
     if aktiv and beste_opt is not None:
         st.markdown(
-            f"<div class='green-opt-hint'><span class='green-star-icon'>★</span><span>Beste Option: {beste_opt}</span></div>",
+            f"<div class='green-opt-hint'><span class='green-star-icon'>🟢 ★</span><span>Beste Option: {beste_opt}</span></div>",
             unsafe_allow_html=True,
         )
 
@@ -614,10 +564,6 @@ def best_radio(label, options, key, aktiv, p: dict, beste_opt=None, index=0):
         selected_index = options.index(beste_opt)
     else:
         selected_index = min(index, max(0, len(options) - 1))
-
-    if aktiv and beste_opt in options:
-        best_idx = options.index(beste_opt)
-        st.markdown(f"<span class='best-radio-pos-{best_idx}'></span>", unsafe_allow_html=True)
 
     fmt = lambda opt: format_radio_option(opt, beste_opt, aktiv)
     val = st.radio(label, options, index=selected_index, format_func=fmt, key=key)
@@ -631,15 +577,14 @@ def opt_selectbox(label, options, key, aktiv, p: dict, beste_opt=None, index=Non
         default_idx = min(index, max(0, len(options) - 1))
     elif aktiv and beste_opt in options:
         default_idx = options.index(beste_opt)
-    kwargs = {"index": default_idx, "key": key}
-    if format_func is not None:
-        kwargs["format_func"] = format_func
 
-    aktueller_wert = st.session_state.get(key, options[default_idx] if options else None)
-    ist_beste_aktiv = aktiv and beste_opt is not None and aktueller_wert == beste_opt
-    if ist_beste_aktiv:
-        st.markdown("<span class='best-select-marker'></span>", unsafe_allow_html=True)
+    def _wrapped_fmt(opt):
+        txt = format_func(opt) if format_func is not None else str(opt)
+        if aktiv and beste_opt is not None and opt == beste_opt:
+            return f"🟢 ★ {txt}"
+        return txt
 
+    kwargs = {"index": default_idx, "key": key, "format_func": _wrapped_fmt}
     val = st.selectbox(label, options, **kwargs)
     anzeige = beste_label if beste_label is not None else beste_opt
     render_kleinen_gruenen_hinweis(anzeige, aktiv, p)
@@ -3096,7 +3041,7 @@ with tab1:
 
     if st.session_state.moor_step == 0:
         st.markdown(
-            "<div class='green-opt-hint' style='margin-top:0; margin-bottom:14px;'><span class='green-star-icon'>★</span><span>Hinweis: Ein Stern (★) kennzeichnet jeweils die beste Option mit dem höchsten wirtschaftlichen Netto-Erlös.</span></div>",
+            "<div class='green-opt-hint' style='margin-top:0; margin-bottom:14px;'><span class='green-star-icon'>🟢 ★</span><span>Hinweis: Eine grüne Markierung mit 🟢 ★ kennzeichnet jeweils die beste Option mit dem höchsten wirtschaftlichen Netto-Erlös.</span></div>",
             unsafe_allow_html=True,
         )
         col_f0, col_b0 = st.columns([2, 1])
@@ -3981,33 +3926,27 @@ with tab2:
     with be_col5:
         st.metric("Netto-Ertrag / t CO₂", f"{netto_beccs_pro_t:,.2f} €/t CO₂")
     with be_col6:
-        st.metric("Gesellschaftlicher Nutzen / Jahr", f"{co2_entfernt_beccs * co2_schaden_beccs:,.2f} €/a")
+        st.metric("Eingesparte CO₂-Folgekosten", f"{co2_entfernt_beccs * co2_schaden_beccs:,.2f} €/a")
 
 with tab3:
-    st.header("Vergleich & Volkswirtschaftliche Perspektive")
-    st.subheader("1. Bauer / Projektträger (Mikro- / Projektsicht)")
-    v_bauer_1, v_bauer_2 = st.columns(2)
-    with v_bauer_1:
-        st.markdown("**Moor-Wiedervernässung (Bauer)**")
-        st.metric("Netto-Ertrag / Jahr (Bauer)", f"{netto_ertrag_moor:,.2f} €/a")
-        st.metric("Netto-Ertrag / t CO₂ (Bauer)", f"{netto_pro_t_bauer:,.2f} €/t CO₂")
-    with v_bauer_2:
-        st.markdown("**BECCS (Projektträger)**")
-        st.metric("Netto-Ertrag / Jahr (BECCS)", f"{netto_beccs_jahr:,.2f} €/a")
-        st.metric("Netto-Ertrag / t CO₂ (BECCS)", f"{netto_beccs_pro_t:,.2f} €/t CO₂")
+    st.header("Vergleich: Moor-Wiedervernässung vs. BECCS & Volkswirtschaft")
+    v_col1, v_col2, v_col3 = st.columns(3)
+    with v_col1:
+        st.metric("CO₂-Minderung Moor", f"{co2_minderung_moor:,.1f} t CO₂/a")
+        st.metric("Netto-Ertrag Moor (Bauer)", f"{netto_ertrag_moor:,.2f} €/a")
+    with v_col2:
+        st.metric("CO₂-Entfernung BECCS", f"{co2_entfernt_beccs:,.1f} t CO₂/a")
+        st.metric("Netto-Ertrag BECCS", f"{netto_beccs_jahr:,.2f} €/a")
+    with v_col3:
+        st.metric("Gesamte CO₂-Wirkung", f"{co2_minderung_moor + co2_entfernt_beccs:,.1f} t CO₂/a")
+        st.metric("Gesamter Netto-Ertrag (Bauer / Anlage)", f"{netto_ertrag_moor + netto_beccs_jahr:,.2f} €/a")
 
     st.markdown("---")
-    st.subheader("2. Volkswirtschaft / Gesellschaft (Makrosicht)")
-    v_volk_1, v_volk_2 = st.columns(2)
-    with v_volk_1:
-        st.markdown("**Moor-Wiedervernässung (Volkswirtschaft)**")
-        st.metric("Förderkosten / Jahr (Volkswirtschaft)", f"{kosten_volk_jahr:,.2f} €/a")
-        st.metric("Eingesparte CO₂-Folgekosten / Jahr", f"{erloes_volk_jahr:,.2f} €/a")
-        st.metric("Volkswirtschaftlicher Netto-Nutzen / Jahr", f"{netto_volk_jahr:,.2f} €/a")
-        st.metric("Förderkosten / t CO₂ (Volkswirtschaft)", f"{kosten_pro_t_volk:,.2f} €/t CO₂")
-    with v_volk_2:
-        st.markdown("**BECCS (Volkswirtschaft)**")
-        st.metric("Kosten / Jahr (BECCS)", f"{kosten_beccs_jahr:,.2f} €/a")
-        st.metric("Eingesparte CO₂-Folgekosten / Jahr", f"{co2_entfernt_beccs * co2_schaden_beccs:,.2f} €/a")
-        st.metric("Volkswirtschaftlicher Netto-Nutzen / Jahr", f"{co2_entfernt_beccs * co2_schaden_beccs - kosten_beccs_jahr:,.2f} €/a")
-        st.metric("Kosten / t CO₂ (BECCS)", f"{kosten_pro_t_beccs:,.2f} €/t CO₂")
+    st.subheader("Volkswirtschaftliche Perspektive (Staat / Gesellschaft)")
+    vw_col1, vw_col2, vw_col3 = st.columns(3)
+    with vw_col1:
+        st.metric("Förderkosten Moor (Staat)", f"{kosten_volk_jahr:,.2f} €/a")
+    with vw_col2:
+        st.metric("Eingesparte CO₂-Folgekosten Moor", f"{erloes_volk_jahr:,.2f} €/a")
+    with vw_col3:
+        st.metric("Volkswirtschaftlicher Netto-Nutzen Moor", f"{netto_volk_jahr:,.2f} €/a")
