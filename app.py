@@ -3934,11 +3934,11 @@ with tab1:
         elif bewirtschaftung == "Schilf":
             netto_ohne_gap = berechne_schilf_netto_pro_ha(
                 flaechen_groesse, bisherige_ertraege_pro_ha, etablierungs_art, etablierungs_detail, m_p, ef_p, v_p, f_p, bw_p,
-                None, transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt, moor_typ=moor_typ,
+                "Standard", transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt, moor_typ=moor_typ,
             )
-            erloes_basis_schilf = 1050.0 * (HOCHMOOR_BIOMASSE_ERTRAGSFAKTOR if moor_typ == "Hochmoor" else 1.0)
-            markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + erloes_basis_schilf)
-            kosten_bauer_jahr = max(0.0, markterloes_moor_jahr - netto_ohne_gap)
+            netto_mit_gap = netto_ohne_gap + foerderung_gesamt_jahr
+            kosten_bauer_jahr = flaechen_groesse * 950.0 + kauf_annuitaet_jahr
+            markterloes_moor_jahr = max(0.0, netto_mit_gap - foerderung_gesamt_jahr + kosten_bauer_jahr)
         else:
             rk_d = berechne_rohrkolben_kosten_und_erloes(
                 flaechen_groesse, bisherige_ertraege_pro_ha, etablierungs_art, m_p, ef_p, v_p, f_p, bw_p,
@@ -3949,84 +3949,57 @@ with tab1:
             markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + rk_d["erloes_ha"])
 
     elif bewirtschaftung == "Seggen":
-        s_daten = berechne_seggen_kosten_und_erloes(
-            flaechen_groesse,
-            bisherige_ertraege_pro_ha,
-            etablierungs_art,
-            folge_auswahl,
-            transport_gewuenscht,
-            transport_bekannt,
-            transport_km,
-            lagerung_geplant,
-            lagerung_art,
-            kaufkosten_gesamt,
-            moor_typ=moor_typ,
+        seg_d = berechne_seggen_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, etablierungs_art, folge_auswahl or list(SEGGEN_VERWERTUNG_BASIS.keys())[0],
+            transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt, moor_typ=moor_typ,
         )
-        kosten_bauer_jahr = s_daten["kosten_bauer_ha"] * flaechen_groesse
-        markterloes_moor_jahr = (bisherige_ertraege_pro_ha + s_daten["erloes_ha"]) * flaechen_groesse
+        kosten_bauer_jahr = flaechen_groesse * seg_d["kosten_bauer_ha"]
+        markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + seg_d["erloes_ha"])
 
     elif bewirtschaftung == "Torfmoos" or (bewirtschaftung == "Paludi-PV" and verwertung == "Torfmoos"):
-        tm_daten = berechne_torfmoos_kosten_und_erloes(
-            flaechen_groesse,
-            bisherige_ertraege_pro_ha,
-            torfmoos_standort,
-            verwertung,
-            torfmoos_sonnentau,
-            transport_gewuenscht,
-            transport_bekannt,
-            transport_km,
-            lagerung_geplant,
-            lagerung_art,
-            kaufkosten_gesamt,
+        tm_d = berechne_torfmoos_kosten_und_erloes(
+            flaechen_groesse, bisherige_ertraege_pro_ha, torfmoos_standort, folge_auswahl or "Gartenbau-Substrat",
+            torfmoos_sonnentau, transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt,
         )
         pv_zusatz_kosten = flaechen_groesse * PV_JAHRESKOSTEN_HA if bewirtschaftung == "Paludi-PV" else 0.0
         pv_zusatz_erloes = flaechen_groesse * pv_strom_erloes_ha(bundesland) if bewirtschaftung == "Paludi-PV" else 0.0
-        kosten_bauer_jahr = tm_daten["kosten_bauer_ha"] * flaechen_groesse + pv_zusatz_kosten
-        markterloes_moor_jahr = (bisherige_ertraege_pro_ha + tm_daten["erloes_ha"]) * flaechen_groesse + pv_zusatz_erloes
+        kosten_bauer_jahr = flaechen_groesse * tm_d["kosten_bauer_ha"] + pv_zusatz_kosten
+        markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + tm_d["erloes_ha"]) + pv_zusatz_erloes
 
-    elif bewirtschaftung == "Paludi-PV" and verwertung == "Nasswiese":
-        nw_d = berechne_nasswiese_biomasse_kosten_und_erloes(
-            flaechen_groesse, bisherige_ertraege_pro_ha, "Landwirtschaftliche Nutzung", folge_auswahl, None,
-            transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt, moor_typ=moor_typ,
-        )
-        kosten_bauer_jahr = nw_d["kosten_bauer_ha"] * flaechen_groesse + flaechen_groesse * PV_JAHRESKOSTEN_HA
-        markterloes_moor_jahr = (bisherige_ertraege_pro_ha + nw_d["erloes_ha"]) * flaechen_groesse + flaechen_groesse * pv_strom_erloes_ha(bundesland)
-
-    elif bewirtschaftung == "Paludi-PV":
-        kosten_bauer_jahr = flaechen_groesse * PV_JAHRESKOSTEN_HA + kauf_annuitaet_jahr
-        markterloes_moor_jahr = flaechen_groesse * pv_strom_erloes_ha(bundesland)
+    elif bewirtschaftung == "Nasswiese" or (bewirtschaftung == "Paludi-PV" and verwertung in ["Nasswiese", "Ohne Zusatzkultur"]):
+        pv_zusatz_kosten = flaechen_groesse * PV_JAHRESKOSTEN_HA if bewirtschaftung == "Paludi-PV" else 0.0
+        pv_zusatz_erloes = flaechen_groesse * pv_strom_erloes_ha(bundesland) if bewirtschaftung == "Paludi-PV" else 0.0
+        if bewirtschaftung == "Paludi-PV" and verwertung == "Ohne Zusatzkultur":
+            kosten_bauer_jahr = kauf_annuitaet_jahr + pv_zusatz_kosten
+            markterloes_moor_jahr = flaechen_groesse * bisherige_ertraege_pro_ha + pv_zusatz_erloes
+        else:
+            nw_kat = "Landwirtschaftliche Nutzung" if bewirtschaftung == "Paludi-PV" else (verwertung or "Landwirtschaftliche Nutzung")
+            nw_d = berechne_nasswiese_biomasse_kosten_und_erloes(
+                flaechen_groesse, bisherige_ertraege_pro_ha, nw_kat, folge_auswahl or "Heu", unter_folge_auswahl,
+                transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt, moor_typ=moor_typ,
+            )
+            kosten_bauer_jahr = flaechen_groesse * nw_d["kosten_bauer_ha"] + pv_zusatz_kosten
+            markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + nw_d["erloes_ha"]) + pv_zusatz_erloes
 
     else:
-        nw_d = berechne_nasswiese_biomasse_kosten_und_erloes(
-            flaechen_groesse, bisherige_ertraege_pro_ha, verwertung, folge_auswahl, unter_folge_auswahl,
-            transport_gewuenscht, transport_bekannt, transport_km, lagerung_geplant, lagerung_art, kaufkosten_gesamt, moor_typ=moor_typ,
-        )
-        kosten_bauer_jahr = nw_d["kosten_bauer_ha"] * flaechen_groesse
-        markterloes_moor_jahr = (bisherige_ertraege_pro_ha + nw_d["erloes_ha"]) * flaechen_groesse
+        kosten_bauer_jahr = flaechen_groesse * 650.0 + kauf_annuitaet_jahr
+        markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + 450.0)
 
     erloes_bauer_jahr = markterloes_moor_jahr + foerderung_gesamt_jahr
     netto_ertrag_bauer_jahr = erloes_bauer_jahr - kosten_bauer_jahr
-    gesparte_co2_kosten_jahr = co2_minderung_moor * co2_schadenskosten_satz
-    netto_volkswirtschaft_jahr = netto_ertrag_bauer_jahr + gesparte_co2_kosten_jahr
-    abatement_kosten_pro_t_moor = (
-        max(0.0, kosten_bauer_jahr - markterloes_moor_jahr) / co2_minderung_moor if co2_minderung_moor > 0 else 0.0
-    )
+    gesparte_co2_schaden_jahr = co2_minderung_moor * co2_schadenskosten_satz
+    netto_volkswirtschaft_jahr = netto_ertrag_bauer_jahr + gesparte_co2_schaden_jahr - foerderung_gesamt_jahr
+
+    if co2_minderung_moor > 0:
+        abatement_kosten_pro_t_moor = max(0.0, (kosten_bauer_jahr - markterloes_moor_jahr) / co2_minderung_moor)
+        nettoertrag_pro_t_bauer_moor = netto_ertrag_bauer_jahr / co2_minderung_moor
+        foerderkosten_pro_t_moor = foerderung_gesamt_jahr / co2_minderung_moor
+    else:
+        abatement_kosten_pro_t_moor = 0.0
+        nettoertrag_pro_t_bauer_moor = 0.0
+        foerderkosten_pro_t_moor = 0.0
 
     if st.session_state.moor_step == 2:
-        st.markdown("---")
-        st.subheader("Förderung wiedervernässter Böden (GAP Säule 1 & Säule 2)")
-        f_col1, f_col2, f_col3 = st.columns(3)
-        f_col1.metric("EU-Agrarförderung Säule 1", f"{foerder_daten['saeule1_gesamt']:,.2f} €/a")
-        f_col2.metric("Moor-Förderung Säule 2 (Land & Ausgleich)", f"{foerder_daten['saeule2_gesamt']:,.2f} €/a")
-        f_col3.metric(
-            "Förderung gesamt",
-            f"{foerderung_gesamt_jahr:,.2f} €/a",
-            delta=f"{foerder_daten['foerderung_pro_ha']:,.2f} €/ha/a",
-        )
-        with st.expander("Förderbausteine im Detail anzeigen"):
-            for d_zeile in foerder_daten["details"]:
-                st.write(f"• {d_zeile}")
-
         st.markdown("---")
         st.subheader("Ergebnisse – Moor-Wiedervernässung")
         m1, m2, m3 = st.columns(3)
@@ -4039,62 +4012,49 @@ with tab1:
         m5.metric("Netto-Ergebnis (Volkswirtschaft)", f"{netto_volkswirtschaft_jahr:,.2f} €/a")
         m6.metric("CO₂-Vermeidungskosten", f"{abatement_kosten_pro_t_moor:,.2f} €/t CO₂")
 
+        m7, m8 = st.columns(2)
+        m7.metric("Nettoertrag pro t CO₂ (Bauer)", f"{nettoertrag_pro_t_bauer_moor:,.2f} €/t CO₂")
+        m8.metric("Förderkosten pro t CO₂", f"{foerderkosten_pro_t_moor:,.2f} €/t CO₂")
+
+        with st.expander("Förderdetails (GAP Säule 1 & Säule 2 – wiedervernässte Böden)"):
+            for d in foerder_daten["details"]:
+                st.write(f"• {d}")
+            st.write(f"**Summe Förderung:** {foerderung_gesamt_jahr:,.2f} €/a ({foerder_daten['foerderung_pro_ha']:,.2f} €/ha/a)")
+
+
 with tab2:
     st.header("BECCS (Bioenergy with Carbon Capture and Storage)")
-    col_beccs_l, col_beccs_r = st.columns([1.6, 1.0])
-    with col_beccs_r:
+    col_b2_left, col_b2_right = st.columns([1.4, 1.0])
+    with col_b2_right:
         render_hover_bild("beccs_anlage", "BECCS-Prozesskette", "Biomassebereitstellung, Abscheidung & Speicherung")
-    with col_beccs_l:
-        st.subheader("Anlagen- & Prozessparameter")
-        beccs_biomasse_t = st.number_input("Eingesetzte Biomasse (t Trockenmasse / Jahr):", min_value=100.0, value=50000.0, step=1000.0, key="beccs_biomasse_t")
-        beccs_co2_faktor = st.number_input("Spezifische CO₂-Abscheidung (t CO₂ / t Biomasse):", min_value=0.1, value=1.45, step=0.05, key="beccs_co2_faktor")
-        beccs_capex_annuitaet = st.number_input("Kapitalkosten / Annuität der Anlage (€ / Jahr):", min_value=0.0, value=4200000.0, step=100000.0, key="beccs_capex")
-        beccs_opex_jahr = st.number_input("Laufende Betriebs- & Biomassekosten (€ / Jahr):", min_value=0.0, value=6800000.0, step=100000.0, key="beccs_opex")
-        beccs_transport_speicherung_pro_t = st.number_input("CO₂-Transport & geologische Speicherung (€ / t CO₂):", min_value=0.0, value=28.0, step=1.0, key="beccs_t_s")
-        beccs_strom_waerme_erloes_pro_t = st.number_input("Energie- / Zertifikatserlöse (€ / t CO₂):", min_value=0.0, value=35.0, step=1.0, key="beccs_erloes")
-        beccs_co2_schaden_satz = st.number_input("Gesellschaftlicher CO₂-Wert (€ / t CO₂):", min_value=0.0, value=float(co2_schadenskosten_satz), step=10.0, key="beccs_co2_schaden")
+    with col_b2_left:
+        biomasse_menge_t = st.number_input("Biomasseeinsatz (t Trockenmasse / Jahr):", min_value=0.0, value=50000.0, step=1000.0)
+        abscheiderate = st.slider("CO₂-Abscheidegrad (%)", min_value=50, max_value=98, value=85, step=1)
+        spezifische_kosten_beccs = st.number_input("Spezifische Gesamtkosten BECCS (€ / t CO₂):", min_value=0.0, value=95.0, step=5.0)
+        erloes_beccs_pro_t = st.number_input("Erlöse / Gutschriften BECCS (€ / t CO₂):", min_value=0.0, value=110.0, step=5.0)
 
-    beccs_co2_entfernt_jahr = beccs_biomasse_t * beccs_co2_faktor
-    beccs_kosten_gesamt_jahr = beccs_capex_annuitaet + beccs_opex_jahr + (beccs_co2_entfernt_jahr * beccs_transport_speicherung_pro_t)
-    beccs_erloese_gesamt_jahr = beccs_co2_entfernt_jahr * beccs_strom_waerme_erloes_pro_t
-    beccs_netto_betreiber_jahr = beccs_erloese_gesamt_jahr - beccs_kosten_gesamt_jahr
-    beccs_abatement_pro_t = max(0.0, beccs_kosten_gesamt_jahr - beccs_erloese_gesamt_jahr) / beccs_co2_entfernt_jahr if beccs_co2_entfernt_jahr > 0 else 0.0
-    beccs_netto_volkswirtschaft_jahr = beccs_netto_betreiber_jahr + (beccs_co2_entfernt_jahr * beccs_co2_schaden_satz)
+    co2_entfernung_beccs = biomasse_menge_t * 1.65 * (abscheiderate / 100.0)
+    gesamtkosten_beccs_jahr = co2_entfernung_beccs * spezifische_kosten_beccs
+    erloes_beccs_jahr = co2_entfernung_beccs * erloes_beccs_pro_t
+    netto_beccs_jahr = erloes_beccs_jahr - gesamtkosten_beccs_jahr
+    abatement_kosten_pro_t_beccs = max(0.0, (gesamtkosten_beccs_jahr - erloes_beccs_jahr) / co2_entfernung_beccs) if co2_entfernung_beccs > 0 else 0.0
 
-    st.markdown("---")
-    st.subheader("Ergebnisse – BECCS")
     b1, b2, b3 = st.columns(3)
-    b1.metric("CO₂-Entfernung (CDR)", f"{beccs_co2_entfernt_jahr:,.1f} t CO₂/a")
-    b2.metric("Gesamtkosten BECCS", f"{beccs_kosten_gesamt_jahr:,.2f} €/a")
-    b3.metric("Erlöse BECCS", f"{beccs_erloese_gesamt_jahr:,.2f} €/a")
+    b1.metric("CO₂-Entfernung BECCS", f"{co2_entfernung_beccs:,.1f} t CO₂/a")
+    b2.metric("Netto-Ergebnis BECCS", f"{netto_beccs_jahr:,.2f} €/a")
+    b3.metric("CO₂-Vermeidungskosten BECCS", f"{abatement_kosten_pro_t_beccs:,.2f} €/t CO₂")
 
-    b4, b5, b6 = st.columns(3)
-    b4.metric("Netto-Ergebnis (Betreiber)", f"{beccs_netto_betreiber_jahr:,.2f} €/a")
-    b5.metric("Netto-Ergebnis (Volkswirtschaft)", f"{beccs_netto_volkswirtschaft_jahr:,.2f} €/a")
-    b6.metric("CO₂-Vermeidungskosten", f"{beccs_abatement_pro_t:,.2f} €/t CO₂")
 
 with tab3:
     st.header("Vergleich Moor-Wiedervernässung vs. BECCS")
-    st.dataframe(
-        [
-            {
-                "Pfad": f"Moor ({bewirtschaftung}, {flaechen_groesse:.1f} ha)",
-                "CO₂-Wirkung (t CO₂/a)": round(co2_minderung_moor, 1),
-                "Kosten (€/a)": round(kosten_bauer_jahr, 2),
-                "Erlöse inkl. Förderung (€/a)": round(erloes_bauer_jahr, 2),
-                "Netto Betrieb / Bauer (€/a)": round(netto_ertrag_bauer_jahr, 2),
-                "Netto Volkswirtschaft (€/a)": round(netto_volkswirtschaft_jahr, 2),
-                "Vermeidungskosten (€/t CO₂)": round(abatement_kosten_pro_t_moor, 2),
-            },
-            {
-                "Pfad": "BECCS-Anlage",
-                "CO₂-Wirkung (t CO₂/a)": round(beccs_co2_entfernt_jahr, 1),
-                "Kosten (€/a)": round(beccs_kosten_gesamt_jahr, 2),
-                "Erlöse (€/a)": round(beccs_erloese_gesamt_jahr, 2),
-                "Netto Betrieb / Bauer (€/a)": round(beccs_netto_betreiber_jahr, 2),
-                "Netto Volkswirtschaft (€/a)": round(beccs_netto_volkswirtschaft_jahr, 2),
-                "Vermeidungskosten (€/t CO₂)": round(beccs_abatement_pro_t, 2),
-            },
-        ],
-        use_container_width=True,
-    )
+    vergleich_df = {
+        "Pfad": [f"Moor ({bewirtschaftung})", "BECCS"],
+        "CO₂-Wirkung (t CO₂/a)": [round(co2_minderung_moor, 1), round(co2_entfernung_beccs, 1)],
+        "Kosten (€/a)": [round(kosten_bauer_jahr, 2), round(gesamtkosten_beccs_jahr, 2)],
+        "Erlöse (€/a)": [round(erloes_bauer_jahr, 2), round(erloes_beccs_jahr, 2)],
+        "Netto-Ergebnis (€/a)": [round(netto_ertrag_bauer_jahr, 2), round(netto_beccs_jahr, 2)],
+        "CO₂-Vermeidungskosten (€/t CO₂)": [round(abatement_kosten_pro_t_moor, 2), round(abatement_kosten_pro_t_beccs, 2)],
+        "Nettoertrag pro t CO₂ Bauer (€/t CO₂)": [round(nettoertrag_pro_t_bauer_moor, 2), 0.0],
+        "Förderkosten pro t CO₂ (€/t CO₂)": [round(foerderkosten_pro_t_moor, 2), 0.0],
+    }
+    st.dataframe(vergleich_df, use_container_width=True)
