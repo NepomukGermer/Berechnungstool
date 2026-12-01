@@ -35,6 +35,8 @@ def get_theme_palette(dark: bool) -> dict:
             "best_fg": "#86efac",
             "best_star": "#4ade80",
             "best_radio_text": "#4ade80",
+            "best_radio_bg": "rgba(74, 222, 128, 0.14)",
+            "best_radio_border": "#4ade80",
             "best_bg": "#14532d",
             "best_border": "#4ade80",
             "step_btn_bg": "#475569",
@@ -74,11 +76,13 @@ def get_theme_palette(dark: bool) -> dict:
         "step_done_bg": "#f0f9ff",
         "step_done_border": "#38bdf8",
         "step_done_num": "#0369a1",
-        "best_fg": "#dcfce7",
+        "best_fg": "#15803d",
         "best_star": "#16a34a",
-        "best_radio_text": "#15803d",
-        "best_bg": "#15803d",
-        "best_border": "#22c55e",
+        "best_radio_text": "#16a34a",
+        "best_radio_bg": "rgba(22, 163, 74, 0.14)",
+        "best_radio_border": "#16a34a",
+        "best_bg": "#dcfce7",
+        "best_border": "#16a34a",
         "step_btn_bg": "#64748b",
         "step_btn_hover": "#475569",
         "alert_info_bg": "#dbeafe",
@@ -142,14 +146,27 @@ def apply_custom_design(p: dict):
             opacity: 1 !important;
         }}
 
-        /* Grüner Stern + Hervorhebung für die beste Radio-Option im Tag- und Nachtmodus */
-        [data-testid="stRadio"] div[role="radiogroup"] label:has(p:first-letter) {{
-            transition: color 0.2s ease;
+        /* Beste Radio-Option hellgrün hervorheben (rein über CSS) */
+        [data-testid="stRadio"] div[role="radiogroup"] label:has(span:contains("★")),
+        [data-testid="stRadio"] div[role="radiogroup"] label[data-best-radio="true"] {{
+            background-color: {p["best_radio_bg"]} !important;
+            border: 1.5px solid {p["best_radio_border"]} !important;
+            border-radius: 10px !important;
+            padding: 6px 12px !important;
+            margin: 3px 0 !important;
+            transition: all 0.2s ease;
         }}
-        [data-testid="stRadio"] div[role="radiogroup"] label p {{
-            display: inline-flex !important;
-            align-items: center !important;
-            gap: 4px !important;
+        [data-testid="stRadio"] div[role="radiogroup"] label[data-best-radio="true"] *,
+        [data-testid="stRadio"] div[role="radiogroup"] label:has(p:contains("★")) *,
+        [data-testid="stRadio"] div[role="radiogroup"] label:has(div:contains("★")) * {{
+            color: {p["best_radio_text"]} !important;
+            font-weight: 700 !important;
+            opacity: 1 !important;
+        }}
+        .best-radio-star {{
+            color: {p["best_radio_text"]} !important;
+            font-weight: 900 !important;
+            margin-right: 4px;
         }}
 
         .auswahl-info-bar {{
@@ -253,20 +270,20 @@ def apply_custom_design(p: dict):
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background-color: {p["card_bg_alt"]} !important;
-            border: 1.5px solid {p["best_star"]} !important;
-            color: {p["text"]} !important;
+            background-color: {p["best_radio_bg"]} !important;
+            border: 1.5px solid {p["best_radio_text"]} !important;
+            color: {p["best_radio_text"]} !important;
             padding: 4px 11px !important;
             border-radius: 8px !important;
             font-size: 0.86rem !important;
             font-weight: 700 !important;
             line-height: 1.35 !important;
-            margin-top: 0.15rem !important;
+            margin-top: 0.25rem !important;
             margin-bottom: 0.85rem !important;
             opacity: 1 !important;
         }}
         .green-star-icon {{
-            color: {p["best_star"]} !important;
+            color: {p["best_radio_text"]} !important;
             font-size: 1.05rem !important;
             line-height: 1 !important;
             font-weight: 900 !important;
@@ -380,7 +397,7 @@ def apply_custom_design(p: dict):
         }}
         div[data-testid="stMetric"] [data-testid="stMetricDelta"],
         div[data-testid="stMetric"] [data-testid="stMetricDelta"] * {{
-            color: {p["best_fg"]} !important;
+            color: {p["best_radio_text"]} !important;
             font-weight: 700 !important;
             opacity: 1 !important;
         }}
@@ -569,7 +586,7 @@ def beste_option_ermitteln(optionen, bewertungs_fn):
 
 def format_radio_option(opt, beste_opt, aktiv):
     if aktiv and beste_opt is not None and opt == beste_opt:
-        return f":green[★] **{opt}**"
+        return f"★ {opt}"
     return str(opt)
 
 
@@ -582,8 +599,13 @@ def render_kleinen_gruenen_hinweis(beste_opt, aktiv, p: dict):
 
 
 def best_radio(label, options, key, aktiv, p: dict, beste_opt=None, index=0):
+    if aktiv and beste_opt in options and key not in st.session_state:
+        selected_index = options.index(beste_opt)
+    else:
+        selected_index = min(index, max(0, len(options) - 1))
+
     fmt = lambda opt: format_radio_option(opt, beste_opt, aktiv)
-    val = st.radio(label, options, index=index, format_func=fmt, key=key)
+    val = st.radio(label, options, index=selected_index, format_func=fmt, key=key)
     render_kleinen_gruenen_hinweis(beste_opt, aktiv, p)
     return val
 
@@ -926,6 +948,19 @@ def berechne_foerderung_wiedervernaesste_boeden(
 
 
 HOCHMOOR_BIOMASSE_ERTRAGSFAKTOR = 0.60
+PV_STROM_MWH_HA = {
+    "Bayern": 504.0,
+    "Mecklenburg-Vorpommern": 450.0,
+    "Niedersachsen": 436.5,
+    "Schleswig-Holstein": 432.0,
+}
+PV_STROM_PREIS_EUR_MWH = 75.0
+PV_JAHRESKOSTEN_HA = 1650.0
+
+
+def pv_strom_erloes_ha(bundesland: str) -> float:
+    mwh_ha = PV_STROM_MWH_HA.get(bundesland, 450.0)
+    return mwh_ha * PV_STROM_PREIS_EUR_MWH
 
 
 def tierhaltung_optionen_fuer_moortyp(moor_typ):
@@ -2802,12 +2837,6 @@ def max_netto_fuer_torfmoos_teilbaum(
     return bester if bester is not None else 0.0
 
 
-PV_STROM_MWH_HA = {
-    "Bayern": 504.0,
-    "Mecklenburg-Vorpommern": 450.0,
-    "Niedersachsen": 436.5,
-    "Schleswig-Holstein": 432.0,
-}
 NASSWIESE_PFADE = {
     "Tierhaltung": [
         ("Wasserbüffel", "Teilweidesystem", "Fleisch"),
@@ -2963,7 +2992,7 @@ def max_netto_fuer_nasswiese_teilbaum(
     return bester if bester is not None else 0.0
 
 
-def max_netto_fuer_bewirtschaftung(bew, flaeche, ertrag, kaufkosten, moor_typ="Weiß ich nicht"):
+def max_netto_fuer_bewirtschaftung(bew, flaeche, ertrag, kaufkosten, moor_typ="Weiß ich nicht", bundesland="Schleswig-Holstein"):
     if bew == "Tierhaltung":
         return max_netto_fuer_tierhaltung_teilbaum(flaeche, ertrag, kaufkosten, moor_typ=moor_typ)
     if bew == "Schwarzerle":
@@ -2981,10 +3010,12 @@ def max_netto_fuer_bewirtschaftung(bew, flaeche, ertrag, kaufkosten, moor_typ="W
     if bew == "Nasswiese":
         return max_netto_fuer_nasswiese_teilbaum(flaeche, ertrag, kaufkosten, moor_typ=moor_typ)
     if bew == "Paludi-PV":
-        return max(
+        beste_unternutzung = max(
             max_netto_fuer_torfmoos_teilbaum(flaeche, ertrag, kaufkosten) if moor_typ != "Niedermoor" else -1e9,
             max_netto_fuer_tierhaltung_teilbaum(flaeche, ertrag, kaufkosten, moor_typ=moor_typ),
-        ) - flaeche * 33000.0
+        )
+        pv_saldo = flaeche * (pv_strom_erloes_ha(bundesland) - PV_JAHRESKOSTEN_HA)
+        return beste_unternutzung + pv_saldo
     return 0.0
 
 
@@ -3050,7 +3081,7 @@ with tab1:
 
     if st.session_state.moor_step == 0:
         st.markdown(
-            "<div class='green-opt-hint' style='margin-top:0; margin-bottom:14px;'><span class='green-star-icon'>★</span><span>Hinweis: Ein hellgrüner Stern (★) kennzeichnet jeweils die beste Option mit dem höchsten wirtschaftlichen Netto-Erlös.</span></div>",
+            "<div class='green-opt-hint' style='margin-top:0; margin-bottom:14px;'><span class='green-star-icon'>★</span><span>Hinweis: Ein Stern (★) kennzeichnet jeweils die beste Option mit dem höchsten wirtschaftlichen Netto-Erlös.</span></div>",
             unsafe_allow_html=True,
         )
         col_f0, col_b0 = st.columns([2, 1])
@@ -3147,7 +3178,9 @@ with tab1:
 
         beste_bew, _ = beste_option_ermitteln(
             bew_optionen,
-            lambda opt: max_netto_fuer_bewirtschaftung(opt, flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, moor_typ=moor_typ),
+            lambda opt: max_netto_fuer_bewirtschaftung(
+                opt, flaechen_groesse, ertrag_tmp, kaufkosten_gesamt, moor_typ=moor_typ, bundesland=bundesland
+            ),
         )
 
         col_s1_left, col_s1_right = st.columns([1.45, 1.0])
@@ -3528,6 +3561,10 @@ with tab1:
                 lagerung_art_tmp = st.selectbox("Welche Lagerungsart möchten Sie wählen?", torf_lager_opts, key="torf_lagerung_art")
 
         elif bewirtschaftung == "Paludi-PV":
+            st.info(
+                f"Standort-Solarertrag ({bundesland}): {PV_STROM_MWH_HA.get(bundesland, 450.0):,.1f} MWh/ha/a "
+                f"bei {PV_STROM_PREIS_EUR_MWH:,.2f} €/MWh → {pv_strom_erloes_ha(bundesland):,.2f} €/ha/a Stromerlös."
+            )
             pv_unternutzung_opts = paludi_pv_unternutzung_fuer_moortyp(moor_typ)
             verwertung_tmp = st.selectbox(
                 "Welche landwirtschaftliche Nutzung unter den PV-Anlagen soll erfolgen?",
@@ -3738,8 +3775,8 @@ with tab1:
             tier_mit_vns,
             moor_typ=moor_typ,
         )
-        pv_zusatz_kosten = flaechen_groesse * 33000.0 if bewirtschaftung == "Paludi-PV" else 0.0
-        pv_zusatz_erloes = flaechen_groesse * 2.50 if bewirtschaftung == "Paludi-PV" else 0.0
+        pv_zusatz_kosten = flaechen_groesse * PV_JAHRESKOSTEN_HA if bewirtschaftung == "Paludi-PV" else 0.0
+        pv_zusatz_erloes = flaechen_groesse * pv_strom_erloes_ha(bundesland) if bewirtschaftung == "Paludi-PV" else 0.0
         kosten_bauer_jahr = flaechen_groesse * (tier_daten["bereitstellung"] + tier_daten["tier_kosten"]) + kauf_annuitaet_jahr + pv_zusatz_kosten
         markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + tier_daten["erloes_ha"]) + pv_zusatz_erloes
 
@@ -3820,8 +3857,8 @@ with tab1:
             lagerung_art,
             kaufkosten_gesamt,
         )
-        pv_zusatz_kosten = flaechen_groesse * 33000.0 if bewirtschaftung == "Paludi-PV" else 0.0
-        pv_zusatz_erloes = flaechen_groesse * 2.50 if bewirtschaftung == "Paludi-PV" else 0.0
+        pv_zusatz_kosten = flaechen_groesse * PV_JAHRESKOSTEN_HA if bewirtschaftung == "Paludi-PV" else 0.0
+        pv_zusatz_erloes = flaechen_groesse * pv_strom_erloes_ha(bundesland) if bewirtschaftung == "Paludi-PV" else 0.0
         kosten_bauer_jahr = flaechen_groesse * t_daten["kosten_bauer_ha"] + pv_zusatz_kosten
         markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + t_daten["erloes_ha"]) + pv_zusatz_erloes
 
@@ -3834,8 +3871,8 @@ with tab1:
             )
             nw_zuschlag_erloes = flaechen_groesse * nw_pv["erloes_ha"]
             nw_zuschlag_kosten = flaechen_groesse * nw_pv["kosten_bauer_ha"]
-        kosten_bauer_jahr = flaechen_groesse * 33000.0 + nw_zuschlag_kosten + kauf_annuitaet_jahr
-        markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + 2.50) + nw_zuschlag_erloes
+        kosten_bauer_jahr = flaechen_groesse * PV_JAHRESKOSTEN_HA + nw_zuschlag_kosten + kauf_annuitaet_jahr
+        markterloes_moor_jahr = flaechen_groesse * (bisherige_ertraege_pro_ha + pv_strom_erloes_ha(bundesland)) + nw_zuschlag_erloes
 
     else:
         nw_daten = berechne_nasswiese_biomasse_kosten_und_erloes(
@@ -3886,48 +3923,89 @@ with tab1:
         st.subheader("📊 Gesamtergebnis: Betrieb (Bauer) & Volkswirtschaft")
         col1, col2 = st.columns(2)
         with col1:
-            st.metric(label="Eingespartes CO₂ (im Boden gebunden)", value=f"{co2_minderung_moor:,.1f} t/Jahr")
-            st.metric(label="Gesamterlös Bauer (Markt + Fördergelder)", value=f"{gesamterloes_bauer_jahr:,.2f} €/Jahr")
-            st.metric(label="Gesamtkosten / Jahr (Bauer)", value=f"{kosten_bauer_jahr:,.2f} €/Jahr")
-            st.metric(label="Netto-Ertrag Bauer (Erlös inkl. Förderung - Kosten)", value=f"{netto_ertrag_moor:,.2f} €/Jahr")
-            st.metric(label="Netto-Erlös pro Tonne CO₂ (Bauer)", value=f"{netto_pro_t_bauer:,.2f} € / t CO₂")
+            st.metric(label="Eingespartes CO₂ (im Boden gebunden)", value=f"{co2_minderung_moor:,.1f} t CO₂/Jahr")
         with col2:
-            st.metric(label="Gesamterlös Volkswirtschaft (CO₂-Schadenskosten)", value=f"{erloes_volk_jahr:,.2f} €/Jahr")
-            st.metric(label="Gesamtkosten / Jahr (Volkswirtschaft / Fördergelder)", value=f"{kosten_volk_jahr:,.2f} €/Jahr")
-            st.metric(label="Netto-Ertrag Volkswirtschaft", value=f"{netto_volk_jahr:,.2f} €/Jahr")
-            st.metric(label="Förderkosten pro Tonne CO₂ (Volkswirtschaft)", value=f"{kosten_pro_t_volk:,.2f} € / t CO₂")
+            st.metric(
+                label="Kosten des Bewirtschafters (Betrieb)",
+                value=f"{kosten_bauer_jahr:,.2f} €/Jahr",
+                delta=f"Erlöse (Markt + Förderung): {gesamterloes_bauer_jahr:,.2f} €/Jahr",
+            )
 
+        col3, col4 = st.columns(2)
+        with col3:
+            st.metric(
+                label="Netto-Ertrag des Bewirtschafters (nach Förderung)",
+                value=f"{netto_ertrag_moor:,.2f} €/Jahr",
+                delta=f"{netto_pro_t_bauer:,.2f} € / t CO₂",
+            )
+        with col4:
+            st.metric(
+                label="Kosten der Volkswirtschaft (Förderaufwand)",
+                value=f"{kosten_volk_jahr:,.2f} €/Jahr",
+                delta=f"{kosten_pro_t_volk:,.2f} € / t CO₂",
+            )
+
+        col5, col6 = st.columns(2)
+        with col5:
+            st.metric(label="Volkswirtschaftliche Erlöse (vermiedene CO₂-Schäden)", value=f"{erloes_volk_jahr:,.2f} €/Jahr")
+        with col6:
+            st.metric(label="Volkswirtschaftlicher Netto-Saldo", value=f"{netto_volk_jahr:,.2f} €/Jahr")
+
+        with st.expander("Rechenschritte & Formelübersicht (Moor)"):
+            st.write(f"- **Fläche:** {flaechen_groesse:.2f} ha | **Moortyp:** {moor_typ} | **Vorherige Nutzung:** {vorher_nutzung}")
+            st.write(f"- **Wasserstand:** {wasserstand_cm:+d} cm (zulässiger Bereich: {w_min_akt:+d} bis {w_max_akt:+d} cm)")
+            st.write(f"- **CO₂-Minderung:** {flaechen_groesse:.2f} ha × {moor_basis_co2:.1f} t/ha × {vorher_aufschlag:.2f} × {wasserstand_faktor:.2f} = **{co2_minderung_moor:,.1f} t CO₂/a**")
+            st.write(f"- **Betriebskosten (inkl. Kauf-Annuität 50 J.):** {kosten_bauer_jahr:,.2f} €/a | **Markterlöse:** {markterloes_moor_jahr:,.2f} €/a | **Förderung:** {foerderung_gesamt_jahr:,.2f} €/a")
+            st.write(f"- **Betrieblicher Netto-Ertrag:** {gesamterloes_bauer_jahr:,.2f} − {kosten_bauer_jahr:,.2f} = **{netto_ertrag_moor:,.2f} €/a**")
+            st.write(f"- **Volkswirtschaftlicher Netto-Saldo:** {erloes_volk_jahr:,.2f} − {kosten_volk_jahr:,.2f} = **{netto_volk_jahr:,.2f} €/a**")
 
 with tab2:
-    st.header("BECCS-Berechnung (Bioenergy with Carbon Capture and Storage)")
-    col_b2_left, col_b2_right = st.columns([1.8, 1.0])
-    with col_b2_right:
-        render_hover_bild("beccs_anlage", "BECCS-Prozesskette", "Biomasse • Abscheidung • Speicherung")
-    with col_b2_left:
-        biomasse_menge = st.number_input("Biomasse-Einsatz (t Trockenmasse / Jahr)", min_value=0.0, value=10000.0, step=500.0)
-        abscheiderate = st.slider("CO₂-Abscheiderate (%)", min_value=50, max_value=99, value=90)
-        kosten_pro_t_beccs = st.number_input("Vollkosten BECCS (€ / t CO₂)", min_value=0.0, value=115.0, step=5.0)
-        erloes_pro_t_beccs = st.number_input("Erlös / Zertifikate (€ / t CO₂)", min_value=0.0, value=140.0, step=5.0)
+    st.header("BECCS (Bioenergy with Carbon Capture and Storage)")
+    col_b_left, col_b_right = st.columns([1.6, 1.0])
+    with col_b_right:
+        render_hover_bild("beccs_anlage", "BECCS-Prozesskette", "Biomassebereitstellung, Abscheidung & Speicherung")
+    with col_b_left:
+        biomasse_t = st.number_input("Eingesetzte Biomasse (t Trockenmasse / Jahr)", min_value=0.0, value=10000.0, step=500.0)
+        biomasse_kosten_pro_t = st.number_input("Biomassekosten (€ / t)", min_value=0.0, value=95.0, step=5.0)
+        abscheide_kosten_pro_t = st.number_input("CO₂-Abscheidung & Speicherung (€ / t CO₂)", min_value=0.0, value=110.0, step=5.0)
+        co2_faktor_pro_t_biomasse = st.number_input("CO₂-Äquivalent pro t Biomasse (t CO₂ / t Biomasse)", min_value=0.0, value=1.65, step=0.05)
+        abscheiderate = st.slider("Abscheiderate (%)", min_value=0, max_value=100, value=90)
+        strom_erloes_pro_t_biomasse = st.number_input("Energie-/Stromerlös (€ / t Biomasse)", min_value=0.0, value=60.0, step=5.0)
 
-    co2_entfernt_beccs = biomasse_menge * 1.65 * (abscheiderate / 100.0)
-    kosten_beccs_jahr = co2_entfernt_beccs * kosten_pro_t_beccs
-    erloes_beccs_jahr = co2_entfernt_beccs * erloes_pro_t_beccs
-    netto_beccs_jahr = erloes_beccs_jahr - kosten_beccs_jahr
+    co2_entfernt_beccs = biomasse_t * co2_faktor_pro_t_biomasse * (abscheiderate / 100.0)
+    gesamtkosten_beccs = biomasse_t * biomasse_kosten_pro_t + co2_entfernt_beccs * abscheide_kosten_pro_t
+    gesamterloes_beccs = biomasse_t * strom_erloes_pro_t_biomasse
+    netto_kosten_beccs = gesamtkosten_beccs - gesamterloes_beccs
+    kosten_pro_t_beccs = (netto_kosten_beccs / co2_entfernt_beccs) if co2_entfernt_beccs > 0 else 0.0
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Entferntes CO₂ / Jahr", f"{co2_entfernt_beccs:,.1f} t")
-    c2.metric("Gesamtkosten BECCS / Jahr", f"{kosten_beccs_jahr:,.0f} €")
-    c3.metric("Netto-Ertrag BECCS / Jahr", f"{netto_beccs_jahr:,.0f} €")
-
+    b1, b2, b3 = st.columns(3)
+    with b1:
+        st.metric(label="Dauerhaft entferntes CO₂", value=f"{co2_entfernt_beccs:,.1f} t CO₂/Jahr")
+    with b2:
+        st.metric(label="Netto-Kosten BECCS", value=f"{netto_kosten_beccs:,.2f} €/Jahr")
+    with b3:
+        st.metric(label="Spezifische Kosten", value=f"{kosten_pro_t_beccs:,.2f} € / t CO₂")
 
 with tab3:
-    st.header("Vergleich Moor-Wiedervernässung vs. BECCS")
-    st.write(
-        f"**Moor ({bewirtschaftung}):** {co2_minderung_moor:,.1f} t CO₂/Jahr | "
-        f"Netto-Ertrag Bauer: {netto_ertrag_moor:,.0f} €/Jahr | "
-        f"Netto-Ertrag Volkswirtschaft: {netto_volk_jahr:,.0f} €/Jahr"
-    )
-    st.write(
-        f"**BECCS:** {co2_entfernt_beccs:,.1f} t CO₂/Jahr | "
-        f"Netto-Ertrag: {netto_beccs_jahr:,.0f} €/Jahr"
-    )
+    st.header("Vergleich: Moor-Wiedervernässung vs. BECCS")
+    vergleich_daten = {
+        "Kennzahl": [
+            "CO₂-Wirkung (t CO₂ / Jahr)",
+            "Betrieblicher Netto-Ertrag / Netto-Kosten (€ / Jahr)",
+            "Volkswirtschaftlicher Netto-Saldo (€ / Jahr)",
+            "Spezifischer Wert / Kosten (€ / t CO₂)",
+        ],
+        "Moor-Wiedervernässung": [
+            f"{co2_minderung_moor:,.1f}",
+            f"{netto_ertrag_moor:,.2f}",
+            f"{netto_volk_jahr:,.2f}",
+            f"{netto_pro_t_bauer:,.2f} (Betrieb) / {kosten_pro_t_volk:,.2f} (Volksw.)",
+        ],
+        "BECCS": [
+            f"{co2_entfernt_beccs:,.1f}",
+            f"{-netto_kosten_beccs:,.2f}",
+            "–",
+            f"{kosten_pro_t_beccs:,.2f}",
+        ],
+    }
+    st.table(vergleich_daten)
